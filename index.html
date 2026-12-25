@@ -1,24 +1,69 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0714">
+<meta name="theme-color" content="#171310">
 <title>The Oracle — Paper-Only Parlay Lab</title>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Georgia,serif;background:#0b0714;color:#f3ead2}
-header{padding:20px 16px 8px;text-align:center}h1{margin:0;font-size:34px;letter-spacing:2px;color:#e8c15a}
-.sub{color:#cbb8ff;font-style:italic;margin:4px 0}.banner{background:#241243;border:1px solid #e8c15a;border-radius:12px;padding:10px;margin:12px 16px;text-align:center;font-weight:bold}
-nav{display:flex;gap:6px;overflow:auto;padding:8px 12px;position:sticky;top:0;background:#0b0714;z-index:5}
-nav button{flex:1;white-space:nowrap;background:#1b0f33;color:#f3ead2;border:1px solid #5b4396;border-radius:999px;padding:10px}
-nav button.on{background:#e8c15a;color:#160b2b;font-weight:bold}
-main{padding:6px 14px 90px;max-width:760px;margin:auto}.card{background:linear-gradient(160deg,#1d1138,#120a24);border:1px solid #5b4396;border-radius:16px;padding:16px;margin:14px 0}
-.big{font-size:30px;color:#e8c15a;font-weight:bold}.leg{border-top:1px solid #3d2a68;padding:10px 0}.muted{color:#b9a8d9;font-size:14px}
-.pos{color:#7ee2a0}.neg{color:#ff9db1}.badge{display:inline-block;border:1px solid #e8c15a;border-radius:999px;padding:3px 9px;font-size:12px}
-.row{display:flex;justify-content:space-between;gap:10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-button.act{background:#e8c15a;color:#160b2b;border:0;border-radius:12px;padding:12px 16px;font-weight:bold;width:100%}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 4px;border-bottom:1px solid #3d2a68;text-align:left}
+*{box-sizing:border-box}
+:root{--stone:#171310;--stone2:#241c16;--parch:#ead9b0;--parch2:#cbb27a;--gold:#c9a227;--gold2:#f0d47a;--crimson:#8e1f2f;--crimson2:#c53b4d;--ink:#f4ead2;--muted:#c9b896;--line:#6d5836}
+body{margin:0;font-family:Georgia,'Times New Roman',serif;color:var(--ink);background:
+ radial-gradient(900px 480px at 50% -80px,rgba(201,162,39,.20),transparent 65%),
+ radial-gradient(700px 500px at 110% 30%,rgba(142,31,47,.20),transparent 60%),
+ repeating-linear-gradient(45deg,rgba(234,217,176,.025) 0 2px,transparent 2px 14px),
+ linear-gradient(180deg,#1d1712,#100d0a 55%,#171310);min-height:100vh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;background:
+ repeating-linear-gradient(90deg,transparent 0 118px,rgba(0,0,0,.28) 118px 120px),
+ repeating-linear-gradient(0deg,transparent 0 86px,rgba(0,0,0,.22) 86px 88px);mix-blend-mode:multiply}
+header{position:relative;padding:26px 16px 10px;text-align:center}
+.eye{width:min(210px,58vw);height:auto;filter:drop-shadow(0 10px 24px rgba(0,0,0,.65)) drop-shadow(0 0 18px rgba(201,162,39,.25))}
+h1{margin:2px 0 0;font-size:clamp(32px,9vw,48px);letter-spacing:.22em;text-indent:.22em;color:var(--gold2);text-shadow:0 2px 0 #4a3510,0 6px 18px rgba(0,0,0,.7);font-variant:small-caps}
+.rule{display:flex;align-items:center;gap:12px;max-width:520px;margin:10px auto 2px;color:var(--gold)}
+.rule:before,.rule:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.rule span{transform:rotate(45deg);width:9px;height:9px;border:1px solid var(--gold);background:var(--crimson)}
+.sub{color:var(--parch);font-style:italic;letter-spacing:.04em;margin:6px 0}
+.kicker{color:var(--muted);font-size:12px;letter-spacing:.34em;text-indent:.34em;text-transform:uppercase}
+.banner{position:relative;background:linear-gradient(180deg,rgba(142,31,47,.92),rgba(94,18,30,.95));border:1px solid #d8a24a;outline:1px solid rgba(0,0,0,.6);outline-offset:-5px;border-radius:4px;padding:12px 16px;margin:14px auto;max-width:728px;width:calc(100% - 32px);text-align:center;font-weight:bold;box-shadow:0 12px 28px rgba(0,0,0,.45)}
+nav{display:flex;gap:6px;overflow:auto;padding:10px 12px;position:sticky;top:0;background:rgba(20,16,12,.94);backdrop-filter:blur(8px);z-index:5;border-block:1px solid rgba(201,162,39,.35)}
+nav button{flex:1;white-space:nowrap;background:linear-gradient(180deg,#33271b,#211912);color:var(--parch);border:1px solid var(--line);border-radius:3px;padding:11px 10px;font-family:inherit;letter-spacing:.03em;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+nav button.on{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#241806;font-weight:bold;border-color:#ffe9a3}
+main{position:relative;padding:8px 14px 90px;max-width:760px;margin:auto}
+.card{position:relative;background:linear-gradient(165deg,rgba(58,44,29,.96),rgba(31,24,18,.98) 55%,rgba(22,17,13,.98));border:1px solid var(--line);border-radius:6px;padding:18px;margin:16px 0;box-shadow:0 16px 34px rgba(0,0,0,.42),inset 0 1px 0 rgba(240,212,122,.14);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.card:before{content:"";position:absolute;inset:7px;border:1px solid rgba(201,162,39,.18);pointer-events:none;clip-path:inherit}
+.card h2,.card h3{color:var(--gold2);letter-spacing:.08em;font-variant:small-caps}
+.big{font-size:34px;color:var(--gold2);font-weight:bold;text-shadow:0 3px 10px rgba(0,0,0,.6)}
+.leg{border-top:1px solid rgba(203,178,122,.28);padding:11px 0}.muted{color:var(--muted);font-size:14px;line-height:1.5}
+.pos{color:#9ed6a3}.neg{color:#ff9da8}
+.badge{display:inline-block;border:1px solid var(--gold);background:rgba(142,31,47,.55);color:#ffe9a3;border-radius:999px;padding:4px 10px;font-size:12px;letter-spacing:.08em}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button.act{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#241806;border:0;border-radius:4px;padding:12px 16px;font-weight:bold;width:100%}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 4px;border-bottom:1px solid rgba(203,178,122,.25);text-align:left}
+th{color:var(--gold2);letter-spacing:.06em}
+@media(max-width:520px){.card{padding:16px 14px}.row{align-items:flex-start}}
 </style></head><body>
-<header><div style="font-size:42px">🔮</div><h1>THE ORACLE</h1>
+<header>
+<!-- Original all-seeing-eye artwork drawn for this app; no game assets or insignia. -->
+<svg class="eye" viewBox="0 0 320 220" role="img" aria-label="Golden all-seeing eye beneath a hooded stone arch">
+ <defs>
+  <radialGradient id="iris" cx="50%" cy="45%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".38" stop-color="#e7bd4f"/><stop offset=".72" stop-color="#9a6a16"/><stop offset="1" stop-color="#4d3208"/></radialGradient>
+  <linearGradient id="hood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2ead8"/><stop offset=".55" stop-color="#cbbfa5"/><stop offset="1" stop-color="#77694f"/></linearGradient>
+  <linearGradient id="stone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a4630"/><stop offset=".5" stop-color="#2d2117"/><stop offset="1" stop-color="#17110c"/></linearGradient>
+ </defs>
+ <g stroke="#c9a227" stroke-width="3" stroke-linecap="round" opacity=".85">
+  <path d="M160 8v24M92 24l14 20M228 24l-14 20M48 66l24 10M272 66l-24 10"/>
+ </g>
+ <path d="M160 22 C92 48 52 96 42 176 L78 196 C86 132 112 84 160 58 C208 84 234 132 242 196 L278 176 C268 96 228 48 160 22Z" fill="url(#hood)" stroke="#8a764f" stroke-width="3"/>
+ <path d="M160 52 C104 76 76 118 68 184 L96 196 C104 138 126 102 160 82 C194 102 216 138 224 196 L252 184 C244 118 216 76 160 52Z" fill="url(#stone)" opacity=".96"/>
+ <path d="M160 72 L238 184 H82Z" fill="rgba(234,217,176,.10)" stroke="#c9a227" stroke-width="3" stroke-linejoin="round"/>
+ <path d="M84 140 C112 104 208 104 236 140 C208 174 112 174 84 140Z" fill="#f4ead2" stroke="#c9a227" stroke-width="4"/>
+ <circle cx="160" cy="140" r="31" fill="url(#iris)" stroke="#5c3d0a" stroke-width="3"/>
+ <circle cx="160" cy="140" r="13" fill="#120d08"/>
+ <circle cx="169" cy="130" r="5" fill="#fff8dc"/>
+ <path d="M160 184v18M132 184l-8 14M188 184l8 14" stroke="#c53b4d" stroke-width="5" stroke-linecap="round"/>
+ <path d="M58 202h204" stroke="#c9a227" stroke-width="3"/><path d="M160 194l10 10-10 10-10-10Z" fill="#8e1f2f" stroke="#e7bd4f"/>
+</svg>
+<div class="kicker">The Eye Watches The Price</div><h1>THE ORACLE</h1>
+<div class="rule"><span></span></div>
 <p class="sub">Right legs. Right price. Or no bet.</p></header>
 <div class="banner">Paper-only · Educational · Synthetic board — no live odds, no real teams or players, not a wager.</div>
 <nav id="tabs"></nav><main id="app"></main>
