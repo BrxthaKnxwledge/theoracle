@@ -173,6 +173,10 @@ header .sub{color:#ead9b0;font-style:italic;letter-spacing:.04em;font-size:16px;
 .chiprow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chipbtn{min-height:44px;border-radius:999px;border:1px solid rgba(212,175,55,.55);background:transparent;color:var(--gold2);padding:8px 14px;font-family:inherit;font-weight:700;cursor:pointer}
 .chipbtn.on{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a1602}
+.fresh{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:800;letter-spacing:.08em;border:1px solid #7fc98a;background:rgba(28,92,44,.55);color:#d8f5dc;vertical-align:middle}
+.fresh.stale{border-color:#e8b34b;background:rgba(146,96,10,.6);color:#ffe1a3}
+.fresh.refreshing{border-color:var(--gold2);background:rgba(212,175,55,.25);color:var(--gold2)}
+button:disabled{opacity:.55;cursor:wait}
 .starbtn,.cmpbtn{min-height:44px;min-width:44px;border-radius:999px;border:1px solid rgba(212,175,55,.5);background:rgba(18,6,28,.6);color:var(--gold2);font-size:18px;cursor:pointer;padding:6px 12px;font-family:inherit}
 .starbtn[aria-pressed="true"]{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a1602}
 .cmpbtn{font-size:13px;font-weight:750}.cmpbtn[aria-pressed="true"]{background:#7fc98a;color:#10240f;border-color:#c9f2cf}
@@ -352,21 +356,159 @@ function uiDownload(name,text,type){
  document.body.appendChild(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(a.href),4000);uiBuzz(16);
 }
+// ---- Record export (device-local, secondary): JSON / CSV / copy summary ----
+// Includes graded + pending, HIT/MISS/PUSH, the $1-per-card paper book at
+// fair odds, and local 12-hour timestamps. The canonical server settlement
+// record is NOT in this export (no Oracle server feed is published); this
+// file never claims to be it. JSON keeps sig/legs/status at card top level
+// so import can restore the legs; import sanitizes and never overwrites a
+// graded card (see syncImport).
+function fmtLocal12(ts){
+ if(!ts)return"";
+ const d=new Date(ts);if(isNaN(d))return"";
+ return d.toLocaleString([],{weekday:"short",month:"short",day:"numeric",year:"numeric",
+  hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true,timeZoneName:"short"});
+}
+function fmtAge(ms){
+ if(ms==null||!isFinite(ms)||ms<0)return"age unknown";
+ const sec=Math.floor(ms/1000);
+ if(sec<5)return"just now";
+ if(sec<60)return sec+"s ago";
+ const min=Math.floor(sec/60);
+ if(min<60)return min+"m ago";
+ const hr=Math.floor(min/60);
+ if(hr<24)return hr+"h "+(min%60)+"m ago";
+ return Math.floor(hr/24)+"d "+(hr%24)+"h ago";
+}
+function money(n){return n==null||!isFinite(n)?"—":(n<0?"−$":"$")+Math.abs(n).toFixed(2)}
+function recordResult(c){
+ return c.status==="hit"?"HIT":c.status==="miss"?"MISS":c.status==="push"?"PUSH":"PENDING";
+}
+function paperForCard(c){
+ // $1 paper stake per card at the card's fair odds. Push returns the $1.
+ const price=+c.price;
+ const dec=isFinite(price)&&price!==0?(price>0?1+price/100:1+100/Math.abs(price)):null;
+ const payout=dec==null?null:+dec.toFixed(4);
+ const graded=c.status==="hit"||c.status==="miss"||c.status==="push";
+ const returned=!graded||payout==null?null:c.status==="hit"?payout:c.status==="push"?1:0;
+ return{stake:1,fair_odds:isFinite(price)&&price!==0?price:null,
+  payout_if_hit:payout,profit_if_hit:payout==null?null:+(payout-1).toFixed(4),
+  returned:returned==null?null:+returned.toFixed(4),
+  net_pl:returned==null?null:+(returned-1).toFixed(4)};
+}
+function recordSummary(cards){
+ const graded=cards.filter(c=>c.status!=="pending");
+ const hits=graded.filter(c=>c.status==="hit").length;
+ const misses=graded.filter(c=>c.status==="miss").length;
+ const pushes=graded.filter(c=>c.status==="push").length;
+ const pending=cards.length-graded.length;
+ let staked=0,returned=0,priced=0;
+ for(const c of graded){const pp=paperForCard(c);
+  if(pp.net_pl!=null){staked+=pp.stake;returned+=pp.returned;priced++}}
+ const net=+(returned-staked).toFixed(4);
+ return{cards:cards.length,graded:graded.length,hits,misses,pushes,pending,
+  hit_rate_graded:(hits+misses)?+(hits/(hits+misses)).toFixed(4):null,
+  paper_book:{stake_per_card:1,basis:"$1 paper per card at fair odds; push returns stake; pending excluded from P/L",
+   graded_priced:priced,graded_staked:+staked.toFixed(2),returned:+returned.toFixed(4),
+   net_pl:net,roi_graded:staked?+(net/staked).toFixed(4):null,
+   pending_cards:pending,pending_paper_at_risk:pending}};
+}
+function recordExportCard(c){
+ const legs=(c.legs||[]).map(l=>({...l,label:l10LineLabel(l),
+  starts_local_12h:fmtLocal12(l.commence),
+  line_source:c.source==="our"?"ESPN-generated line (not a book line)":"legacy book-price card (pre-ESPN-only switch)"}));
+ return{sig:c.sig,source:c.source,title:c.title,tags:c.tags||[],
+  chance:c.chance,price:c.price,commence:c.commence||null,createdAt:c.createdAt||null,
+  status:c.status,detail:c.detail||"",gradedAt:c.gradedAt||null,legs,
+  result:recordResult(c),
+  chance_pct:isFinite(+c.chance)?+(+c.chance*100).toFixed(1):null,
+  fair_odds:isFinite(+c.price)?fmt(+c.price):null,
+  paper:paperForCard(c),
+  starts_local_12h:fmtLocal12(c.commence),
+  saved_local_12h:fmtLocal12(c.createdAt),
+  graded_local_12h:fmtLocal12(c.gradedAt)};
+}
+function recordExportData(now){
+ const at=now||Date.now(),led=pickLedger();
+ const bySource={},bySize={};
+ for(const src of[...new Set(led.map(c=>c.source||"our"))])
+  bySource[src]=recordSummary(led.filter(c=>(c.source||"our")===src));
+ for(const n of[...new Set(led.map(c=>(c.legs||[]).length))].sort((a,b)=>a-b))
+  bySize[n+"-leg"]=recordSummary(led.filter(c=>(c.legs||[]).length===n));
+ let freshness=null;
+ try{freshness={
+  espn_board:{updated_local_12h:fmtLocal12(OUR.loadedAt),age:OUR.loadedAt?fmtAge(at-OUR.loadedAt):null,
+   state:freshState(OUR.loadedAt,30*60*1000,OUR.running,OUR.failedAt,false).label,lines:OUR.results.length},
+  news_injuries:{updated_local_12h:fmtLocal12(NEWS.loadedAt),age:NEWS.loadedAt?fmtAge(at-NEWS.loadedAt):null,
+   state:freshState(NEWS.loadedAt,5*60*1000,NEWS.loading,NEWS.failedAt,NEWS.partial).label,
+   injury_listings:NEWS.injuries.length,headlines:NEWS.articles.length,failed_feeds:NEWS.failed||[]}};
+ }catch(e){}
+ return{app:"the-oracle",schema:2,kind:"device-local-paper-record",
+  canonical:false,paper_only:true,
+  source:"device-local record (secondary — not the canonical server settlement record; no Oracle server feed is published)",
+  lines:"ESPN-generated lines, not book lines; no guaranteed picks",
+  exported_at:new Date(at).toISOString(),exported_at_local_12h:fmtLocal12(at),
+  timezone:(typeof Intl!=="undefined"&&Intl.DateTimeFormat().resolvedOptions().timeZone)||"local",
+  summary:recordSummary(led),by_source:bySource,by_size:bySize,
+  freshness_at_export:freshness,
+  cards:led.map(recordExportCard)};
+}
+function recordCsvText(data){
+ const d=data||recordExportData();
+ const rows=[["exported_at_local_12h","title","source","result","status","tags","legs_count","legs",
+  "chance_pct","fair_odds","paper_stake","paper_payout_if_hit","paper_returned","paper_net_pl",
+  "starts_local_12h","starts_iso","saved_local_12h","graded_local_12h","leg_detail","signature"],
+  ...d.cards.map(c=>[d.exported_at_local_12h,c.title,c.source,c.result,c.status,(c.tags||[]).join(" "),
+   c.legs.length,c.legs.map(l=>l.label).join(" + "),c.chance_pct,c.fair_odds,
+   c.paper.stake,c.paper.payout_if_hit,c.paper.returned,c.paper.net_pl,
+   c.starts_local_12h,c.commence||"",c.saved_local_12h,c.graded_local_12h,c.detail||"",c.sig])];
+ return rows.map(r=>r.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(",")).join("\n");
+}
+function recordCopyText(data){
+ const d=data||recordExportData(),s=d.summary,b=s.paper_book;
+ const lines=[`👁️ The Oracle — device-local paper record (secondary, not the canonical server settlement record)`,
+  `${s.hits} HIT – ${s.misses} MISS${s.pushes?" – "+s.pushes+" PUSH":""} · ${s.pending} pending · ${s.graded} graded of ${s.cards} cards`+
+   (s.hit_rate_graded==null?"":` · ${(s.hit_rate_graded*100).toFixed(1)}% hit (graded HIT/MISS)`),
+  `$1 paper book at fair odds: staked ${money(b.graded_staked)} graded · returned ${money(b.returned)} · net ${money(b.net_pl)}`+
+   (b.roi_graded==null?"":` (${b.roi_graded>=0?"+":""}${(b.roi_graded*100).toFixed(1)}% on graded stakes)`)+
+   ` · ${money(b.pending_paper_at_risk)} paper still pending`,
+  `Exported ${d.exported_at_local_12h} · ESPN-generated lines, paper only, never guaranteed.`];
+ const recent=d.cards.filter(c=>c.status!=="pending").slice(0,5);
+ if(recent.length)lines.push("Recent graded: "+recent.map(c=>
+  `${c.result} ${c.title} (${money(c.paper.net_pl)})`).join(" · "));
+ const pend=d.cards.filter(c=>c.status==="pending").slice(0,5);
+ if(pend.length)lines.push("Pending: "+pend.map(c=>
+  `${c.title}${c.starts_local_12h?" · starts "+c.starts_local_12h:""}`).join(" · "));
+ lines.push("It sees the price before the game speaks.");
+ return lines.join("\n");
+}
+function exportStamp(){
+ const d=new Date(),pad=n=>String(n).padStart(2,"0");
+ return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"-"+pad(d.getHours())+pad(d.getMinutes());
+}
 function uiExport(kind){
  if(kind==="board"){
-  const rows=[["line","game","hits","n","rate","avg","median","fair"],...(OUR.results||[]).map(r=>[l10LineLabel(r),r.game,r.hits,r.n,r.rate,r.avg,r.median,r.fair])];
-  uiDownload("oracle-board.csv",rows.map(r=>r.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
+  const st=freshState(OUR.loadedAt,30*60*1000,OUR.running,OUR.failedAt,false);
+  const rows=[["line","game","line_source","hits","n","rate","avg","median","fair_odds",
+    "board_updated_local_12h","board_age","board_freshness"],
+   ...(OUR.results||[]).map(r=>[l10LineLabel(r),r.game,"ESPN-generated line (not a book line)",
+    r.hits,r.n,r.rate,r.avg,r.median,r.fair,fmtLocal12(OUR.loadedAt),
+    OUR.loadedAt?fmtAge(Date.now()-OUR.loadedAt):"",st.label])];
+  uiDownload("oracle-board-"+exportStamp()+".csv",
+   rows.map(r=>r.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
  }else if(kind==="csv"){
-  const rows=[["title","source","status","chance","fair","starts","legs"],...pickLedger().map(c=>[c.title,c.source,c.status,c.chance,c.price,c.commence||"",c.legs.map(l=>l10LineLabel(l)).join(" + ")])];
-  uiDownload("oracle-record.csv",rows.map(r=>r.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
- }else uiDownload("oracle-record.json",JSON.stringify({exportedAt:new Date().toISOString(),cards:pickLedger()},null,2),"application/json");
+  uiDownload("oracle-record-"+exportStamp()+".csv",recordCsvText(),"text/csv");
+ }else{
+  uiDownload("oracle-record-"+exportStamp()+".json",
+   JSON.stringify(recordExportData(),null,2),"application/json");
+ }
  uiHistory("export","⬇ Exported "+kind);
 }
 async function uiCopyRecord(){
- const led=pickLedger(),g=led.filter(c=>c.status!=="pending");
- const text=`👁️ The Oracle device-local paper record (secondary, not the server settlement record): ${g.filter(c=>c.status==="hit").length}–${g.filter(c=>c.status==="miss").length} (${led.length-g.length} pending). It sees the price before the game speaks.`;
- try{await navigator.clipboard.writeText(text);alert("Record copied.");}
- catch(e){prompt("Copy your record:",text)}
+ const text=recordCopyText();
+ try{await navigator.clipboard.writeText(text);alert("Record summary copied.");}
+ catch(e){prompt("Copy your record summary:",text)}
+ uiHistory("export","⬇ Copied record summary");
 }
 function uiSettingsHtml(){
  const sel=(k,opts)=>`<select aria-label="${k}" onchange="uiSet('${k}',this.value)">${opts.map(([v,l])=>`<option value="${v}"${UI[k]===v?" selected":""}>${l}</option>`).join("")}</select>`;
@@ -382,15 +524,17 @@ function uiSettingsHtml(){
  <button class="chipbtn" onclick="uiExport('json')">⬇ Export record JSON</button>
  <button class="chipbtn" onclick="uiExport('csv')">⬇ Export record CSV</button>
  <button class="chipbtn" onclick="uiExport('board')">⬇ Export board CSV</button>
- <button class="chipbtn" onclick="uiCopyRecord()">Copy record</button>
+ <button class="chipbtn" onclick="uiCopyRecord()">Copy record summary</button>
  <button class="chipbtn" onclick="UI.onboarded=false;uiSave();render()">Replay intro</button>
  </div></section>`;
 }
 function uiRecordHtml(){
+ const s=recordSummary(pickLedger()),b=s.paper_book;
  return `<section class="card"><h3>⬇ Export &amp; share (device-local, secondary)</h3>${uiRecordSparkHtml()}
- <div class="chiprow"><button class="chipbtn" onclick="uiExport('json')">Record JSON</button>
- <button class="chipbtn" onclick="uiExport('csv')">Record CSV</button>
- <button class="chipbtn" onclick="uiCopyRecord()">Copy record</button></div></section>
+ <p class="muted">Export includes graded + pending cards, HIT/MISS/PUSH, legs, local 12-hour timestamps, and the <b>$1-per-card paper book at fair odds</b>: ${s.hits} HIT – ${s.misses} MISS${s.pushes?" – "+s.pushes+" PUSH":""} · ${s.pending} pending · graded staked ${money(b.graded_staked)} · returned ${money(b.returned)} · net <b>${money(b.net_pl)}</b>${b.roi_graded==null?"":` (${b.roi_graded>=0?"+":""}${(b.roi_graded*100).toFixed(1)}% graded)`} · ${money(b.pending_paper_at_risk)} paper pending. This is the device-local secondary record — not the canonical server settlement record.</p>
+ <div class="chiprow"><button class="chipbtn" onclick="uiExport('json')">⬇ Record JSON</button>
+ <button class="chipbtn" onclick="uiExport('csv')">⬇ Record CSV</button>
+ <button class="chipbtn" onclick="uiCopyRecord()">Copy summary</button></div></section>
  ${uiHistoryHtml()}`;
 }
 let UI_PANEL=false;
@@ -416,22 +560,27 @@ function uiOfflineBar(){
  el.className=off?"show":"";
  el.textContent=off?"📴 Offline — showing the last ESPN lines/news saved on this device. They refresh automatically when you reconnect.":"";
 }
-let UI_SAVED_AT=0;
+let UI_SAVED_KEY="";
 function uiSaveSnapshot(){
- if(!OUR.results.length||OUR.loadedAt===UI_SAVED_AT)return;
- UI_SAVED_AT=OUR.loadedAt;
+ if(!OUR.results.length&&!NEWS.injuries.length&&!NEWS.articles.length)return;
+ const key=(OUR.loadedAt||0)+"|"+(NEWS.loadedAt||0);
+ if(key===UI_SAVED_KEY)return;
+ UI_SAVED_KEY=key;
  try{localStorage.setItem("oracleSnapshot",JSON.stringify({
-  at:Date.now(),results:OUR.results,games:OUR.games,teamForm:OUR.teamForm,loadedAt:OUR.loadedAt,
+  at:Math.max(OUR.loadedAt||0,NEWS.loadedAt||0)||Date.now(),
+  results:OUR.results,games:OUR.games,teamForm:OUR.teamForm,loadedAt:OUR.loadedAt,
   injuries:NEWS.injuries,articles:NEWS.articles,newsLoadedAt:NEWS.loadedAt}))}catch(e){}
 }
 function uiRestoreSnapshot(){
  try{
   const s=JSON.parse(localStorage.getItem("oracleSnapshot")||"null");
-  if(!s||!s.results||!s.results.length)return;
+  if(!s||(!(s.results&&s.results.length)&&!(s.injuries&&s.injuries.length)&&!(s.articles&&s.articles.length)))return;
+  s.results=s.results||[];
   OUR.results=s.results;OUR.games=s.games||[];OUR.teamForm=s.teamForm||{};OUR.loadedAt=s.loadedAt||0;
-  OUR.status=`Showing ESPN lines saved on this device ${new Date(s.at).toLocaleString([],{hour12:true})} — refreshing live when possible.`;
-  if(s.injuries&&s.injuries.length){NEWS.injuries=s.injuries;NEWS.articles=s.articles||[];NEWS.loadedAt=s.newsLoadedAt||0;
-   NEWS.status="Showing saved injuries/headlines — refreshing live when possible."}
+  OUR.status=`Showing ESPN lines saved on this device — board updated ${fmtLocal12(OUR.loadedAt||s.at)} (${fmtAge(Date.now()-(OUR.loadedAt||s.at))})${Date.now()-(OUR.loadedAt||s.at)>30*60*1000?" — STALE":""} — refreshing live when possible.`;
+  if((s.injuries&&s.injuries.length)||(s.articles&&s.articles.length)){
+   NEWS.injuries=s.injuries||[];NEWS.articles=s.articles||[];NEWS.loadedAt=s.newsLoadedAt||0;
+   NEWS.status=`Showing saved injuries/headlines — updated ${fmtLocal12(NEWS.loadedAt)} (${fmtAge(Date.now()-NEWS.loadedAt)})${Date.now()-NEWS.loadedAt>5*60*1000?" — STALE":""} — refreshing live when possible.`}
  }catch(e){}
 }
 function uiAfterRender(){uiOfflineBar();uiSaveSnapshot();uiOverlay()}
@@ -453,7 +602,7 @@ function uiAfterRender(){uiOfflineBar();uiSaveSnapshot();uiOverlay()}
   if(/INPUT|SELECT|TEXTAREA/.test(tag))return;
   if(pulling&&dy>95&&Math.abs(dx)<70){
    uiBuzz(24);if(eye)eye.classList.add("show","spin");
-   Promise.allSettled([loadOurLines(),loadNews()]).finally(()=>{if(eye)eye.classList.remove("show","spin")});
+   Promise.allSettled([loadOurLines(),loadNews()]) /* manual: bypasses ESPN caches */.finally(()=>{if(eye)eye.classList.remove("show","spin")});
    return;
   }
   if(Math.abs(dx)>72&&Math.abs(dy)<56&&!(e.target.closest&&e.target.closest("table"))){
@@ -540,11 +689,20 @@ function l10StatValue(def,g){
 const L10_UNSUPPORTED=/_q[1-4]|_h[12]|first_basket|first_team_basket|method_of|fantasy|player_1st_td|player_last_td/;
 
 // ---- ESPN fetch + game-log/schedule parsers (defensive, honest unavailable) ----
+async function fetchJsonTimeout(url,ms){
+ const ctl=typeof AbortController!=="undefined"?new AbortController():null;
+ const timer=ctl?setTimeout(()=>ctl.abort(),ms||15000):null;
+ try{
+  const r=await fetch(url,{cache:"no-store",signal:ctl?ctl.signal:undefined});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  return await r.json();
+ }finally{if(timer)clearTimeout(timer)}
+}
 async function l10Fetch(url,ttl){
  const hit=L10_CACHE.get(url);
  if(hit&&Date.now()-hit.t<(ttl||6*3600*1000))return hit.data;
- const r=await fetch(url);if(!r.ok)throw new Error("ESPN "+r.status);
- const data=await r.json();L10_CACHE.set(url,{t:Date.now(),data});return data;
+ const data=await fetchJsonTimeout(url,15000);
+ L10_CACHE.set(url,{t:Date.now(),data});return data;
 }
 function l10ParseGamelog(data){
  const games=new Map();
@@ -637,7 +795,7 @@ function l10LineLabel(r){
 // Lines are generated from each player/team's last 10 ESPN games: line sits at
 // the median (rounded to a .5), fair odds come from the shrunk last-10 hit rate.
 // There is NO book price here — never present these as FanDuel/DraftKings lines.
-const OUR={status:"ESPN lines auto-load on open.",results:[],games:[],unavailable:[],running:false,loadedAt:0,attemptedAt:0,league:"all",showAll:false,teamForm:{}};
+const OUR={status:"ESPN lines auto-load on open.",results:[],games:[],unavailable:[],running:false,loadedAt:0,attemptedAt:0,failedAt:0,emptyAt:0,lastError:"",league:"all",showAll:false,teamForm:{}};
 const OUR_STATS={
  basketball_nba:[
   {base:"player_points",minAvg:8},{base:"player_rebounds",minAvg:3},
@@ -713,15 +871,29 @@ async function ourTeamPlayers(sportKey,teamId,leaderIds){
 }
 async function loadOurLines(auto){
  if(OUR.running)return;
- if(!navigator.onLine){OUR.status="Offline — showing ESPN lines saved on this device.";uiOfflineBar();render();return}
- OUR.running=true;OUR.attemptedAt=Date.now();OUR.results=[];OUR.unavailable=[];OUR.games=[];OUR.teamForm={};
- OUR.status="Generating ESPN lines (scoreboard → rosters → last-10 game logs)…";
+ const manual=!auto; // manual/pull refresh bypasses the ESPN response caches
+ if(!navigator.onLine){
+  OUR.failedAt=Date.now();OUR.lastError="offline";
+  OUR.status=OUR.results.length
+   ?`Offline — showing last good ESPN lines from ${fmtLocal12(OUR.loadedAt)} (${fmtAge(Date.now()-OUR.loadedAt)}) — STALE until reconnect.`
+   :"Offline — no ESPN lines saved on this device yet. Reconnect and tap Refresh.";
+  uiOfflineBar();updateLiveBar();render();return}
+ if(manual){try{L10_CACHE.clear()}catch(e){}}
+ OUR.running=true;OUR.attemptedAt=Date.now();
+ // Build the next board off to the side: the last good board stays up
+ // during the refresh and survives an empty/failed refresh (labeled STALE).
+ const prev={results:OUR.results,games:OUR.games,unavailable:OUR.unavailable,teamForm:OUR.teamForm,loadedAt:OUR.loadedAt};
+ const next={results:[],games:[],unavailable:[],teamForm:{}};
+ OUR.status=prev.results.length
+  ?`Refreshing ESPN lines… last good board (${prev.results.length} lines, updated ${fmtAge(Date.now()-prev.loadedAt)}) stays up until the new board lands.`
+  :"Generating ESPN lines (scoreboard → rosters → last-10 game logs)…";
  if(tab==="Real Props"||tab==="Parlays")render();
+ updateLiveBar();
  try{
   const sports=["basketball_nba","americanfootball_nfl"];
   const jobs=[];
   for(const sport of sports){
-   const games=await ourUpcomingGames(sport);OUR.games.push(...games);
+   const games=await ourUpcomingGames(sport);next.games.push(...games);
    for(const g of games){
     // Team lines from last-10 schedules (our total / team points).
     jobs.push(async()=>{
@@ -729,32 +901,32 @@ async function loadOurLines(auto){
       try{
        const tg=await l10TeamGames(sport,team);
        const last=tg.filter(x=>new Date(x.date)<new Date(g.commence)).slice(0,10);
-       if(last.length)OUR.teamForm[team]={sport,scored:last.reduce((a,x)=>a+x.my,0)/last.length,
+       if(last.length)next.teamForm[team]={sport,scored:last.reduce((a,x)=>a+x.my,0)/last.length,
         allowed:last.reduce((a,x)=>a+x.oppScore,0)/last.length,margin:last.reduce((a,x)=>a+x.margin,0)/last.length,
         lastDate:last[0].date,n:last.length};
        const gen=ourLineFromValues(last.map(x=>x.my));
-       if(gen)OUR.results.push({source:"espn-our",sport,game:g.game,commence:g.commence,away:g.away,home:g.home,
+       if(gen)next.results.push({source:"espn-our",sport,game:g.game,commence:g.commence,away:g.away,home:g.home,
         base:"team_totals",market:"team_totals",name:team,team,side:"Over",point:gen.line,price:gen.fair,
         book:"ESPN LINE",statLabel:"team points",...gen,
         marks:last.map(x=>({date:x.date,opp:x.opp,home:x.home,value:x.my,hit:x.my>gen.line,push:false}))});
-      }catch(e){OUR.unavailable.push({name:team,reason:e.message})}
+      }catch(e){next.unavailable.push({name:team,reason:e.message})}
      }
      try{
       const tg=await l10TeamGames(sport,g.home);
       const last=tg.filter(x=>new Date(x.date)<new Date(g.commence)).slice(0,10);
       const gen=ourLineFromValues(last.map(x=>x.total));
-      if(gen)OUR.results.push({source:"espn-our",sport,game:g.game,commence:g.commence,away:g.away,home:g.home,
+      if(gen)next.results.push({source:"espn-our",sport,game:g.game,commence:g.commence,away:g.away,home:g.home,
        base:"totals",market:"totals",name:"Game total",side:"Over",point:gen.line,price:gen.fair,
        book:"ESPN LINE",statLabel:"combined points (home team's last 10)",...gen,
        marks:last.map(x=>({date:x.date,opp:x.opp,home:x.home,value:x.total,hit:x.total>gen.line,push:false}))});
-     }catch(e){OUR.unavailable.push({name:g.game+" total",reason:e.message})}
+     }catch(e){next.unavailable.push({name:g.game+" total",reason:e.message})}
     });
     for(const [teamId,teamName] of[[g.awayId,g.away],[g.homeId,g.home]]){
      let players=[];try{players=await ourTeamPlayers(sport,teamId,g.leaders[teamId])}
-     catch(e){OUR.unavailable.push({name:g.game+" roster",reason:e.message});continue}
+     catch(e){next.unavailable.push({name:g.game+" roster",reason:e.message});continue}
      for(const pl of players)jobs.push(async()=>{
       let gamesLog;try{gamesLog=await l10PlayerGamesById(sport,pl.id)}
-      catch(e){OUR.unavailable.push({name:pl.name,reason:e.message});return}
+      catch(e){next.unavailable.push({name:pl.name,reason:e.message});return}
       const played=gamesLog.filter(x=>new Date(x.date)<new Date(g.commence))
        .filter(x=>{const m=l10Val(x,["minutes","avgMinutes"]);return m==null||m>0}).slice(0,10);
       for(const def of OUR_STATS[sport]){
@@ -763,7 +935,7 @@ async function loadOurLines(auto){
        const vals=played.map(x=>l10StatValue(stat,x)).filter(v=>v!=null);
        const gen=ourLineFromValues(vals,def.td);
        if(!gen||gen.avg<def.minAvg)continue;
-       OUR.results.push({source:"espn-our",sport,game:g.game,commence:g.commence,away:g.away,home:g.home,team:teamName,
+       next.results.push({source:"espn-our",sport,game:g.game,commence:g.commence,away:g.away,home:g.home,team:teamName,
         base:def.base,market:def.base,name:pl.name,pos:pl.pos,athleteId:pl.id,side:"Over",point:gen.line,price:gen.fair,
         book:"ESPN LINE",statLabel:stat.label,...gen,
         marks:played.map(x=>{const v=l10StatValue(stat,x);return{date:x.date,opp:x.opp,home:x.home,value:v,hit:v!=null&&v>gen.line,push:false,
@@ -776,14 +948,28 @@ async function loadOurLines(auto){
   }
   let i=0;async function worker(){while(i<jobs.length)await jobs[i++]()}
   await Promise.all([worker(),worker(),worker(),worker()]);
-  await loadWeatherReferees();
-  OUR.results.sort((a,b)=>b.rate-a.rate||b.hits-a.hits||b.avg-a.avg);
-  OUR.loadedAt=Date.now();
-  OUR.status=OUR.results.length
-   ?`Generated ${OUR.results.length} ESPN lines from last-10 stats · ${OUR.games.length} upcoming games · updated ${new Date(OUR.loadedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true})}.`
-   :"ESPN generated no lines right now (no upcoming games/logs found) — nothing guessed. Tap Refresh to retry.";
- }catch(e){OUR.status="ESPN lines failed: "+e.message+" — nothing guessed."}
- OUR.running=false;ensureInjuries();render();
+  next.results.sort((a,b)=>b.rate-a.rate||b.hits-a.hits||b.avg-a.avg);
+  if(next.results.length){
+   await loadWeatherReferees(next.games);
+   OUR.results=next.results;OUR.games=next.games;OUR.unavailable=next.unavailable;OUR.teamForm=next.teamForm;
+   OUR.loadedAt=Date.now();OUR.failedAt=0;OUR.emptyAt=0;OUR.lastError="";
+   OUR.status=`Generated ${OUR.results.length} ESPN-generated lines from last-10 stats (not book lines) · ${OUR.games.length} upcoming games · updated ${fmtLocal12(OUR.loadedAt)} (just now)${next.unavailable.length?` · ${next.unavailable.length} unavailable (never guessed)`:""}.`;
+  }else{
+   OUR.emptyAt=Date.now();OUR.unavailable=next.unavailable;
+   if(prev.results.length){
+    OUR.status=`Refresh generated no new ESPN lines — showing last good board from ${fmtLocal12(prev.loadedAt)} (${fmtAge(Date.now()-prev.loadedAt)}) — STALE, nothing guessed. Tap Refresh to retry.`;
+   }else{
+    OUR.games=next.games;OUR.teamForm=next.teamForm;
+    OUR.status="ESPN generated no lines right now (no upcoming games/logs found) — nothing guessed. Tap Refresh to retry.";
+   }
+  }
+ }catch(e){
+  OUR.failedAt=Date.now();OUR.lastError=String(e&&e.message||e);
+  OUR.status=prev.results.length
+   ?`ESPN refresh failed (${OUR.lastError}) — showing last good board from ${fmtLocal12(prev.loadedAt)} (${fmtAge(Date.now()-prev.loadedAt)}) — STALE, nothing guessed. Auto-retry in about 90 seconds; tap Refresh to retry now.`
+   :"ESPN lines failed: "+OUR.lastError+" — nothing guessed. Tap Refresh to retry.";
+ }
+ OUR.running=false;updateLiveBar();ensureInjuries();render();
 }
 function streakSplitText(r){
  const m=r.marks||[];if(m.length<3)return"";
@@ -814,13 +1000,14 @@ function ourLinesHtml(){
  list=list.slice().sort((a,b)=>BOARD.sort==="avg"?b.avg-a.avg:BOARD.sort==="name"?String(a.name).localeCompare(String(b.name)):BOARD.sort==="fair"?a.fair-b.fair:b.rate-a.rate||b.hits-a.hits||b.avg-a.avg);
  const chip=(on,label,fn)=>`<button class="chipbtn${on?" on":""}" aria-pressed="${on}" onclick="${fn}">${label}</button>`;
  return `<section class="card"><h2>Board — ESPN lines</h2>
- <p class="muted">Upcoming NBA/NFL games → rosters → each player/team's last 10 ESPN games. Line = last-10 median (rounded to .5); fair odds = shrunk hit rate. <b>These are our ESPN-generated lines, not book prices.</b> History only, not a prediction, not a wager. Auto-refreshes every 30 min while open. ★ favorite · ⚖ compare up to 3 · sparkline = last-games trend.</p>
+ <p class="muted">Upcoming NBA/NFL games → rosters → each player/team's last 10 ESPN games. Line = last-10 median (rounded to .5); fair odds = shrunk hit rate. <b>These are our ESPN-generated lines, not book prices.</b> History only, not a prediction, not a wager. Auto-refreshes every 30 min while open; a failed refresh keeps the last good board, labeled STALE. ★ favorite · ⚖ compare up to 3 · sparkline = last-games trend.</p>
+ <p class="muted">${boardFreshHtml()}<br>${newsFreshHtml()}</p>
  <div class="grid"><select onchange="OUR.league=this.value;render()" style="padding:12px" aria-label="League">
   <option value="all"${OUR.league==="all"?" selected":""}>NBA + NFL</option>
   <option value="nba"${OUR.league==="nba"?" selected":""}>NBA only</option>
   <option value="nfl"${OUR.league==="nfl"?" selected":""}>NFL only</option></select>
- <button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Refresh ESPN lines"}</button></div>
- <p class="muted">${esc(OUR.status)}${OUR.unavailable.length?` · ${OUR.unavailable.length} unavailable (never guessed)`:""}</p>
+ <button class="act" onclick="loadOurLines()"${OUR.running?" disabled":""}>${OUR.running?"Refreshing ESPN lines…":"↻ Refresh ESPN lines now"}</button></div>
+ <p class="muted">${esc(OUR.status)}</p>
  <p class="muted">${esc(injStatusText())}</p></section>
  <div class="toolbar" role="search" aria-label="Board search and filters">
   <div class="grid">
@@ -891,11 +1078,11 @@ function ourCardHtml(c,n,tags){
  <p class="muted">ESPN last-10 medians, injury/context-adjusted. Best chance for the payout on this board — no book price is claimed, and no parlay is guaranteed money.</p>${shareBtn(save.sig)}</article>`;
 }
 function ourParlaysHtml(){
- const head=`<section class="card"><h2>👁️ Picks — Best on this board</h2><div class="boardstrip"><span>Best 3</span><span>Best 4</span><span>Best 5</span><span>Best 2</span></div>`;
+ const head=`<section class="card"><h2>👁️ Picks — Best on this board</h2><div class="boardstrip"><span>Best 3</span><span>Best 4</span><span>Best 5</span><span>Best 2</span></div><p class="muted">${boardFreshHtml()}<br>${newsFreshHtml()}</p>`;
  if(!OUR.results.length)return head+`
  <p class="muted">${OUR.running?"Generating ESPN lines…":"ESPN lines auto-load on open — no API key needed."} ${esc(OUR.status)}</p>
  <p class="muted">${esc(injStatusText())}</p>
- <p><button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Generate ESPN lines"}</button></p></section>`;
+ <p><button class="act" onclick="loadOurLines()"${OUR.running?" disabled":""}>${OUR.running?"Generating…":"Generate ESPN lines"}</button></p></section>`;
  const {pool,excluded}=ourPool();
  const cards=[3,4,5,2].map(n=>({n,c:ourBest(n,pool)}));
  const live=cards.filter(x=>x.c);
@@ -913,8 +1100,8 @@ function ourParlaysHtml(){
  <p class="muted">${esc(injStatusText())}</p>
  <p class="muted">${esc(WX.status)}</p>
  <p class="muted">🔔 Pre-tip alerts ${alertSettings().on?"ON — "+alertSettings().lead+" min before saved cards start":"off"} · manage in Record.</p>
- <div class="grid"><button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Refresh ESPN lines"}</button>
- <button class="act" onclick="ensureInjuries(true)">Recheck injuries + news</button></div></section>
+ <div class="grid"><button class="act" onclick="loadOurLines()"${OUR.running?" disabled":""}>${OUR.running?"Refreshing…":"↻ Refresh ESPN lines"}</button>
+ <button class="act" onclick="ensureInjuries(true)"${NEWS.loading?" disabled":""}>${NEWS.loading?"Rechecking…":"↻ Recheck injuries + news"}</button></div></section>
  ${cards.map(({n,c})=>ourCardHtml(c,n,[...(safest&&n===safest.n?["SAFEST"]:[]),...(value&&n===value.n?["VALUE"]:[]),...(n===5?["LONG SHOT"]:[])])) .join("")}
  ${singles}
  ${exUniq.length?`<section class="card"><h3>Excluded by injuries/news (${exUniq.length})</h3>
@@ -924,19 +1111,55 @@ function ourParlaysHtml(){
 // ---- News tab: ESPN NBA/NFL injuries + headlines (public feed, no key) ----
 // Defensive parsing across ESPN field variants; failures show unavailable, never invented.
 // Injured players who appear on ESPN lines get flagged so parlays can avoid them.
-const NEWS={failed:[],status:"Tap Load — or it loads automatically when you open this tab.",injuries:[],articles:[],loadedAt:0,loading:false,league:"all",query:""};
+const NEWS={failed:[],status:"Tap Load — or it loads automatically when you open this tab.",injuries:[],articles:[],loadedAt:0,attemptedAt:0,failedAt:0,partial:false,lastError:"",loading:false,league:"all",query:""};
 const NEWS_LEAGUES=[{key:"nba",label:"NBA",sport:"basketball",league:"nba"},{key:"nfl",label:"NFL",sport:"football",league:"nfl"}];
 function openTab(t){tab=t;uiBuzz(10);uiHistory("tab",TAB_LABEL[t]||t);render();liveTick(true);window.scrollTo({top:0,behavior:UI.motion==="reduce"?"auto":"smooth"})}
-// ---- Live engine: ESPN lines 30 min, news/injuries 5 min, while open & visible ----
+// ---- Live engine: ESPN board 30 min, news/injuries 5 min, while open & visible ----
+// Freshness is always visible (age + FRESH/STALE/REFRESHING/PARTIAL), the
+// last good board/news survives a failed refresh, failures retry in about
+// a minute instead of waiting out the full interval, and returning to the
+// tab / reconnecting / pageshow catch up immediately when due.
+const BOARD_REFRESH_MS=30*60*1000,NEWS_REFRESH_MS=5*60*1000;
 const LIVE={on:localStorage.getItem("oracleLive")!=="off",lastRender:Date.now()};
 function liveFmt(t){return t?new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true}):"—"}
 function liveNextIn(due){const ms=due-Date.now();if(ms<=0)return"now";const m=Math.floor(ms/60000),sec=Math.floor(ms%60000/1000);return m?`in ${m}m ${sec}s`:`in ${sec}s`}
-function toggleLive(){LIVE.on=!LIVE.on;localStorage.setItem("oracleLive",LIVE.on?"on":"off");updateLiveBar();if(LIVE.on)liveTick(true)}
+function freshState(loadedAt,interval,running,failedAt,partial){
+ if(running)return{key:"refreshing",label:"REFRESHING"};
+ if(!loadedAt)return{key:"stale",label:"NO DATA"};
+ if(partial)return{key:"stale",label:"PARTIAL — a feed failed"};
+ if(failedAt&&failedAt>loadedAt)return{key:"stale",label:"STALE — refresh failed"};
+ return Date.now()-loadedAt>interval?{key:"stale",label:"STALE"}:{key:"fresh",label:"FRESH"};
+}
+function boardNextDue(){
+ if(OUR.failedAt&&OUR.failedAt>OUR.loadedAt)return OUR.failedAt+90*1000;
+ if(OUR.emptyAt&&OUR.emptyAt>OUR.loadedAt)return OUR.emptyAt+BOARD_REFRESH_MS;
+ return (OUR.loadedAt||0)+BOARD_REFRESH_MS;
+}
+function newsNextDue(){
+ if(NEWS.partial)return (NEWS.attemptedAt||NEWS.loadedAt||0)+60*1000;
+ if(NEWS.failedAt&&NEWS.failedAt>NEWS.loadedAt)return NEWS.failedAt+60*1000;
+ return (NEWS.loadedAt||0)+NEWS_REFRESH_MS;
+}
+function freshnessHtml(label,loadedAt,interval,running,failedAt,partial,nextDue){
+ const st=freshState(loadedAt,interval,running,failedAt,partial);
+ return `<span class="fresh ${st.key}">${st.label}</span> ${label} ${loadedAt?`updated ${fmtLocal12(loadedAt)} (${fmtAge(Date.now()-loadedAt)})`:"not loaded yet"} · next auto ${LIVE.on?liveNextIn(nextDue):"paused"}${navigator.onLine?"":" · offline"}`;
+}
+function boardFreshHtml(){
+ return freshnessHtml("ESPN board",OUR.loadedAt,BOARD_REFRESH_MS,OUR.running,OUR.failedAt,false,boardNextDue());
+}
+function newsFreshHtml(){
+ return freshnessHtml("News/Injuries",NEWS.loadedAt,NEWS_REFRESH_MS,NEWS.loading,NEWS.failedAt,NEWS.partial,newsNextDue());
+}
+function toggleLive(){LIVE.on=!LIVE.on;localStorage.setItem("oracleLive",LIVE.on?"on":"off");updateLiveBar();if(LIVE.on)liveCatchUp("resume")}
 function updateLiveBar(){
  const el=document.getElementById("liveBar");if(!el)return;
+ const bs=freshState(OUR.loadedAt,BOARD_REFRESH_MS,OUR.running,OUR.failedAt,false);
+ const ns=freshState(NEWS.loadedAt,NEWS_REFRESH_MS,NEWS.loading,NEWS.failedAt,NEWS.partial);
  el.innerHTML=`<span class="livedot${LIVE.on?"":" paused"}"></span><b>${LIVE.on?"LIVE":"PAUSED"}</b><span>${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true})}</span>`+
- `<span>ESPN lines ${liveFmt(OUR.loadedAt)} · next ${LIVE.on?liveNextIn(Math.max(OUR.loadedAt||0,OUR.attemptedAt||0)+30*60*1000):"paused"}</span>`+
- `<span>News/Injuries ${liveFmt(NEWS.loadedAt)} · next ${LIVE.on?liveNextIn((NEWS.loadedAt||0)+5*60*1000):"paused"}</span>`+
+ `<span><span class="fresh ${bs.key}">${bs.label}</span> ESPN lines ${liveFmt(OUR.loadedAt)}${OUR.loadedAt?" ("+fmtAge(Date.now()-OUR.loadedAt)+")":""} · next ${LIVE.on?liveNextIn(boardNextDue()):"paused"}</span>`+
+ `<span><span class="fresh ${ns.key}">${ns.label}</span> News/Injuries ${liveFmt(NEWS.loadedAt)}${NEWS.loadedAt?" ("+fmtAge(Date.now()-NEWS.loadedAt)+")":""} · next ${LIVE.on?liveNextIn(newsNextDue()):"paused"}</span>`+
+ `<button onclick="loadOurLines()"${OUR.running?" disabled":""} aria-label="Refresh ESPN lines now">${OUR.running?"↻ Board…":"↻ Board"}</button>`+
+ `<button onclick="loadNews()"${NEWS.loading?" disabled":""} aria-label="Refresh news and injuries now">${NEWS.loading?"↻ News…":"↻ News"}</button>`+
  `<button onclick="toggleLive()">${LIVE.on?"Pause auto":"Resume auto"}</button><button onclick="uiTogglePanel()" aria-label="Display and accessibility settings">⚙️</button>`;
 }
 function liveTyping(){const a=document.activeElement;return a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)}
@@ -945,41 +1168,89 @@ function liveTick(force){
  alertTick();
  if(document.hidden||!LIVE.on)return;
  const now=Date.now();
- if(now-(NEWS.loadedAt||0)>5*60*1000&&!NEWS.loading)loadNews();
- if(!OUR.running&&now-Math.max(OUR.loadedAt||0,OUR.attemptedAt||0)>30*60*1000)loadOurLines(true);
- if((force||now-LIVE.lastRender>30*1000)&&!liveTyping()&&!OUR.running){LIVE.lastRender=now;render()}
+ if(!NEWS.loading&&now>=newsNextDue())loadNews();
+ if(!OUR.running&&now>=boardNextDue())loadOurLines(true);
+ if((force||now-LIVE.lastRender>15*1000)&&!liveTyping()&&!OUR.running&&!NEWS.loading){LIVE.lastRender=now;render()}
+}
+function liveCatchUp(reason){
+ uiOfflineBar();updateLiveBar();
+ if(document.hidden||!LIVE.on)return;
+ const now=Date.now();
+ // Reconnect / bfcache restore: don't wait out the interval if the data
+ // is more than a minute or two old; otherwise the due-check in liveTick
+ // decides (visibility/focus/resume).
+ if(reason==="online"||reason==="pageshow"){
+  if(!NEWS.loading&&now-(NEWS.loadedAt||0)>60*1000)loadNews();
+  if(!OUR.running&&now-(OUR.loadedAt||0)>2*60*1000)loadOurLines(true);
+ }
+ liveTick(true);
 }
 setInterval(()=>liveTick(false),1000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)liveTick(true)});
-window.addEventListener("online",()=>liveTick(true));
-window.addEventListener("pageshow",()=>liveTick(true));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)liveCatchUp("visible")});
+window.addEventListener("online",()=>liveCatchUp("online"));
+window.addEventListener("offline",()=>{uiOfflineBar();updateLiveBar()});
+window.addEventListener("pageshow",e=>liveCatchUp(e&&e.persisted?"pageshow":"visible"));
+window.addEventListener("focus",()=>liveCatchUp("focus"));
 function newsPropPlayers(){const set=new Set();for(const r of OUR.results)if(r.name)set.add(r.name.toLowerCase());return set}
 async function loadNews(){
  if(NEWS.loading)return;
- if(!navigator.onLine){NEWS.status="Offline — showing saved injuries/headlines.";uiOfflineBar();render();return}
- NEWS.loading=true;NEWS.status="Loading ESPN injuries + headlines…";if(tab==="News"||tab==="Injury Report")render();
- const inj=[],art=[];let errors=0;const failed=[];
+ if(!navigator.onLine){
+  NEWS.failedAt=Date.now();NEWS.lastError="offline";
+  NEWS.status=(NEWS.injuries.length||NEWS.articles.length)
+   ?`Offline — showing last good injuries/headlines from ${fmtLocal12(NEWS.loadedAt)} (${fmtAge(Date.now()-NEWS.loadedAt)}) — STALE until reconnect.`
+   :"Offline — no saved injuries/headlines on this device yet. Reconnect and tap Refresh.";
+  uiOfflineBar();updateLiveBar();render();return}
+ NEWS.loading=true;NEWS.attemptedAt=Date.now();
+ const prevInj=NEWS.injuries,prevArt=NEWS.articles,prevLoaded=NEWS.loadedAt;
+ NEWS.status=prevLoaded
+  ?`Refreshing ESPN injuries + headlines… last good set (updated ${fmtAge(Date.now()-prevLoaded)}) stays up until the new set lands.`
+  :"Loading ESPN injuries + headlines…";
+ if(tab==="News"||tab==="Injury Report")render();
+ updateLiveBar();
+ const injByLeague={},artByLeague={},failed=[];let okFeeds=0;
  await Promise.all(NEWS_LEAGUES.flatMap(L=>[
-  fetch(`https://site.api.espn.com/apis/site/v2/sports/${L.sport}/${L.league}/injuries`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+  fetchJsonTimeout(`https://site.api.espn.com/apis/site/v2/sports/${L.sport}/${L.league}/injuries`,15000).then(d=>{
+   okFeeds++;const rows=[];
    for(const team of d.injuries||[])for(const x of team.injuries||[]){
     const a=x.athlete||{};
-    inj.push({league:L.label,team:team.displayName||team.name||a.team?.displayName||"",player:a.displayName||a.fullName||"Unknown",
+    rows.push({league:L.label,team:team.displayName||team.name||a.team?.displayName||"",player:a.displayName||a.fullName||"Unknown",
      pos:a.position?.abbreviation||"",status:x.status||x.details?.fantasyStatus?.description||x.type?.description||"Listed",
      detail:[x.details?.type,x.details?.location,x.details?.detail,x.details?.side].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(" · ")||x.type?.description||"",
      ret:x.details?.returnDate||"",date:x.date||"",comment:x.shortComment||x.longComment||""});
-   }}).catch(()=>{errors++;failed.push(L.label+" injuries")}),
-  fetch(`https://site.api.espn.com/apis/site/v2/sports/${L.sport}/${L.league}/news?limit=25`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
-   for(const a of d.articles||[])art.push({league:L.label,headline:a.headline||a.title||"",desc:a.description||"",
-    when:a.published||a.lastModified||"",href:a.links?.web?.href||a.link||""});
-  }).catch(()=>{errors++;failed.push(L.label+" news")})
+   }
+   injByLeague[L.label]=rows;
+  }).catch(()=>failed.push(L.label+" injuries")),
+  fetchJsonTimeout(`https://site.api.espn.com/apis/site/v2/sports/${L.sport}/${L.league}/news?limit=25`,15000).then(d=>{
+   okFeeds++;
+   artByLeague[L.label]=(d.articles||[]).map(a=>({league:L.label,headline:a.headline||a.title||"",desc:a.description||"",
+    when:a.published||a.lastModified||"",href:a.links?.web?.href||a.link||""}));
+  }).catch(()=>failed.push(L.label+" news"))
  ]));
- const sev=s=>/out|injured reserve|ir\b|suspend/i.test(s)?0:/doubtful/i.test(s)?1:/questionable|day-to-day/i.test(s)?2:/probable/i.test(s)?3:4;
+ NEWS.loading=false;
+ if(!okFeeds){
+  // Total failure: keep the last good set, keep its real timestamp, retry soon.
+  NEWS.failed=failed;NEWS.failedAt=Date.now();NEWS.partial=false;NEWS.lastError=failed.join(", ");
+  NEWS.status=prevLoaded
+   ?`ESPN news/injuries refresh failed — showing last good set from ${fmtLocal12(prevLoaded)} (${fmtAge(Date.now()-prevLoaded)}) — STALE, nothing guessed. Auto-retry in about a minute; tap Refresh to retry now.`
+   :"ESPN feeds unavailable right now — nothing guessed. Tap Refresh to retry.";
+  updateLiveBar();render();return;
+ }
+ // Partial failure: fresh slices replace theirs; a failed league keeps its
+ // last good slice and is labeled, never silently emptied.
+ const inj=[],art=[];
+ for(const L of NEWS_LEAGUES){
+  inj.push(...(injByLeague[L.label]||prevInj.filter(x=>x.league===L.label)));
+  art.push(...(artByLeague[L.label]||prevArt.filter(x=>x.league===L.label)));
+ }
+ const sev=x=>/out|injured reserve|ir\b|suspend/i.test(x)?0:/doubtful/i.test(x)?1:/questionable|day-to-day/i.test(x)?2:/probable/i.test(x)?3:4;
  inj.sort((a,b)=>sev(a.status)-sev(b.status)||a.player.localeCompare(b.player));
  art.sort((a,b)=>new Date(b.when)-new Date(a.when));
- NEWS.injuries=inj;NEWS.articles=art;NEWS.failed=failed;NEWS.loadedAt=Date.now();NEWS.loading=false;
- NEWS.status=(inj.length||art.length)?`ESPN · updated ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true})} · ${inj.length} injury listings · ${art.length} headlines${errors?` · ${errors} feed(s) unavailable`:""} · auto-refreshes every 5 min while open.`
-  :"ESPN feeds unavailable right now — nothing guessed. Tap Refresh to retry.";
- render();
+ NEWS.injuries=inj;NEWS.articles=art;NEWS.failed=failed;NEWS.partial=failed.length>0;
+ NEWS.loadedAt=Date.now();NEWS.failedAt=0;NEWS.lastError=failed.join(", ");
+ NEWS.status=(inj.length||art.length)
+  ?`ESPN · updated ${fmtLocal12(NEWS.loadedAt)} (just now) · ${inj.length} injury listings · ${art.length} headlines${failed.length?` · PARTIAL: ${failed.join(", ")} feed(s) failed — last good kept for those, auto-retry in about a minute`:""} · auto-refreshes every 5 min while open.`
+  :"ESPN feeds returned no listings right now — nothing guessed. Tap Refresh to retry.";
+ updateLiveBar();render();
 }
 function newsHtml(){
  const q=NEWS.query.toLowerCase(),propPlayers=newsPropPlayers();
@@ -994,8 +1265,8 @@ function newsHtml(){
   <option value="nba"${NEWS.league==="nba"?" selected":""}>NBA only</option>
   <option value="nfl"${NEWS.league==="nfl"?" selected":""}>NFL only</option></select>
  <input placeholder="Search player / team" value="${esc(NEWS.query)}" oninput="NEWS.query=this.value;render();const i=document.querySelector('#newsQ');i.focus();i.setSelectionRange(i.value.length,i.value.length)" id="newsQ" style="padding:12px;border-radius:4px"></div>
- <p><button class="act" onclick="loadNews()">${NEWS.loading?"Loading…":"Refresh news"}</button></p>
- <p class="muted">${esc(NEWS.status)}</p></section>
+ <p><button class="act" onclick="loadNews()"${NEWS.loading?" disabled":""}>${NEWS.loading?"Refreshing news…":"↻ Refresh news + injuries now"}</button></p>
+ <p class="muted">${newsFreshHtml()}<br>${esc(NEWS.status)}</p></section>
  <section class="card"><h3>🏥 Injury report (${inj.length})</h3>
  ${inj.length?inj.slice(0,80).map(x=>`<div class="leg"><div class="row"><b>${esc(x.player)}${x.pos?" · "+esc(x.pos):""}</b><span class="badge" style="color:${sevColor(x.status)}">${esc(x.status)}</span></div>
  <div class="muted">${esc(x.league)} · ${esc(x.team)}${x.detail?" · "+esc(x.detail):""}${x.ret?" · return "+esc(String(x.ret).slice(0,10)):""}${propPlayers.has(x.player.toLowerCase())?' · <b style="color:#ff9da8">⚠ ON YOUR ESPN LINES</b>':""}${x.comment?`<br>${esc(x.comment)}`:""}</div></div>`).join(""):'<p class="muted">No injury listings shown — load news first, or clear the search.</p>'}
@@ -1057,8 +1328,8 @@ function injuryHtml(){
   ${sel("all",INJ.status,"All statuses")}${Object.entries(INJ_LABEL).map(([v,l])=>sel(v,INJ.status,l)).join("")}</select></div>
  <p><input placeholder="Search player / team / injury" value="${esc(INJ.query)}" oninput="INJ.query=this.value;injRefreshList()" style="width:100%;padding:12px;border-radius:4px" aria-label="Search injuries"></p>
  <label class="muted" style="display:block;padding:6px 0"><input type="checkbox"${INJ.onlyProps?" checked":""} onchange="INJ.onlyProps=this.checked;injRefreshList()"> Only players on my ESPN lines</label>
- <p><button class="act" onclick="loadNews()">${NEWS.loading?"Loading…":"Refresh injury report"}</button></p>
- <p class="muted">Source: ESPN public injury feed (unofficial, no key). Statuses can change after fetch — auto-refreshes every 5 min while this tab is open. Reference only, not a prediction.</p></section>
+ <p><button class="act" onclick="loadNews()"${NEWS.loading?" disabled":""}>${NEWS.loading?"Refreshing injury report…":"↻ Refresh injury report now"}</button></p>
+ <p class="muted">${newsFreshHtml()}<br>Source: ESPN public injury feed (unofficial, no key). Statuses can change after fetch — auto-refreshes every 5 min while open; a failed refresh keeps the last good report, labeled STALE. Reference only, not a prediction.</p></section>
  <div id="injList">${injuryListHtml()}</div>`;
 }
 function injRefreshList(){const el=document.getElementById("injList");if(el)el.innerHTML=injuryListHtml()}
@@ -1102,11 +1373,12 @@ function injStatusText(){
  if(!injChecked())return "Injury check not completed yet — real parlays stay NO BET until ESPN injuries load (auto-checks after props load).";
  const list=NEWS.injuries.map(x=>injClassify(x.status).level);
  const c=l=>list.filter(x=>x===l).length;
- return `Injuries checked ${new Date(NEWS.loadedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true})} (ESPN): ${c("out")} out · ${c("doubtful")} doubtful · ${c("questionable")} questionable/day-to-day · ${c("probable")} probable · ${NEWS.articles.length} headlines scanned${NEWS.failed&&NEWS.failed.length?` · FAILED: ${NEWS.failed.join(", ")} — those leagues NO BET until rechecked`:""}. Out/doubtful excluded; questionable downgraded.`;
+ const st=freshState(NEWS.loadedAt,NEWS_REFRESH_MS,NEWS.loading,NEWS.failedAt,NEWS.partial);
+ return `Injuries checked ${fmtLocal12(NEWS.loadedAt)} (${fmtAge(Date.now()-NEWS.loadedAt)} · ${st.label}) (ESPN): ${c("out")} out · ${c("doubtful")} doubtful · ${c("questionable")} questionable/day-to-day · ${c("probable")} probable · ${NEWS.articles.length} headlines scanned${NEWS.failed&&NEWS.failed.length?` · FAILED: ${NEWS.failed.join(", ")} — those leagues NO BET until rechecked`:""}. Out/doubtful excluded; questionable downgraded.`;
 }
 async function ensureInjuries(force){
  if(NEWS.loading)return;
- if(force||Date.now()-NEWS.loadedAt>5*60*1000)await loadNews();
+ if(force||Date.now()>=newsNextDue())await loadNews();
  render();
 }
 const INJ_NEWS_OUT=/ruled out|will miss|out for|won'?t play|will not play|sidelined for|placed on injured reserve|season-ending/i;
@@ -1478,9 +1750,9 @@ const NFL_CITY={"Arizona Cardinals":[33.53,-112.26,1],"Atlanta Falcons":[33.75,-
 "Pittsburgh Steelers":[40.45,-80.02,0],"San Francisco 49ers":[37.40,-121.97,0],"Seattle Seahawks":[47.60,-122.33,0],
 "Tampa Bay Buccaneers":[27.98,-82.50,0],"Tennessee Titans":[36.17,-86.77,0],"Washington Commanders":[38.91,-76.86,0]};
 const WX={byGame:{},status:""};
-async function loadWeatherReferees(){
+async function loadWeatherReferees(games){
  WX.byGame={};
- await Promise.all((OUR.games||[]).map(async g=>{
+ await Promise.all((games||OUR.games||[]).map(async g=>{
   const info={};
   try{const lg=L10_LEAGUE[g.sport];
    const d=await l10Fetch(`https://site.api.espn.com/apis/site/v2/sports/${lg.sport}/${lg.league}/summary?event=${g.id}`,3600*1000);
@@ -1549,30 +1821,60 @@ function widgetHtml(){
 }
 let SYNC_STATUS="";
 function syncExport(){
- const led=pickLedger();
- const blob=new Blob([JSON.stringify({app:"the-oracle",exportedAt:new Date().toISOString(),cards:led},null,2)],{type:"application/json"});
- const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="oracle-record.json";a.click();
- SYNC_STATUS=`Exported ${led.length} card(s). Import the file on another device to sync.`;render();
+ const data=recordExportData(),s=data.summary;
+ uiDownload("oracle-record-"+exportStamp()+".json",JSON.stringify(data,null,2),"application/json");
+ SYNC_STATUS=`Exported ${s.cards} card(s) (${s.graded} graded, ${s.pending} pending; $1 paper book net ${money(s.paper_book.net_pl)}) at ${data.exported_at_local_12h}. Import the file on another device to restore its legs.`;
+ uiHistory("export","⬇ Exported sync JSON");
+ render();
+}
+function sanitizeImportedCard(c){
+ // Restore only the card + leg fields grading needs — enriched export
+ // fields (paper book, labels, summaries) are never written to the ledger.
+ if(!c||typeof c!=="object"||!Array.isArray(c.legs)||!c.legs.length)return null;
+ const legs=c.legs.filter(l=>l&&typeof l==="object"&&l.name&&l.base).map(l=>({
+  sport:l.sport||"",game:l.game||"",commence:l.commence||null,base:l.base,name:l.name,
+  side:l.side||"",point:l.point,price:l.price,book:l.book||"",away:l.away||"",home:l.home||"",
+  statLabel:l.statLabel||"",athleteId:l.athleteId||null,
+  ctxPts:l.ctxPts??null,ctxItems:Array.isArray(l.ctxItems)?l.ctxItems.slice(0,12).map(String):[]}));
+ if(!legs.length)return null;
+ const source=c.source==="book"?"book":"our";
+ const status=["hit","miss","push","pending"].includes(c.status)?c.status:"pending";
+ return{sig:pickSig(source,legs),source,
+  title:String(c.title||"Imported paper card").slice(0,120),
+  chance:isFinite(+c.chance)?+c.chance:null,
+  price:isFinite(+c.price)?+c.price:null,
+  tags:Array.isArray(c.tags)?c.tags.slice(0,6).map(String):[],
+  commence:c.commence||legs.map(l=>l.commence).filter(Boolean).sort()[0]||null,
+  createdAt:isFinite(+c.createdAt)&&+c.createdAt>0?+c.createdAt:Date.now(),
+  status,detail:String(c.detail||"").slice(0,300),
+  gradedAt:status!=="pending"&&isFinite(+c.gradedAt)&&+c.gradedAt>0?+c.gradedAt:null,
+  legs};
 }
 async function syncImport(input){
  const f=input.files&&input.files[0];if(!f)return;
  try{const data=JSON.parse(await f.text());const cards=data.cards||data;
   if(!Array.isArray(cards))throw new Error("not an Oracle record file");
-  const led=pickLedger();const bySig=new Map(led.map(c=>[c.sig,c]));let added=0,updated=0;
-  for(const c of cards){if(!c.sig||!Array.isArray(c.legs))continue;
+  const led=pickLedger();const bySig=new Map(led.map(c=>[c.sig,c]));
+  let added=0,updated=0,protectedGraded=0,keptPending=0,invalid=0;
+  for(const raw of cards){
+   const c=sanitizeImportedCard(raw);
+   if(!c){invalid++;continue}
    const cur=bySig.get(c.sig);
    if(!cur){led.push(c);bySig.set(c.sig,c);added++}
-   else if(cur.status==="pending"&&c.status&&c.status!=="pending"){Object.assign(cur,c);updated++}}
+   else if(cur.status!=="pending"){protectedGraded++} // graded is never overwritten
+   else if(c.status!=="pending"){cur.status=c.status;cur.detail=c.detail;cur.gradedAt=c.gradedAt;updated++}
+   else keptPending++; // first-seen pending card (and its legs) stays
+  }
   led.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   localStorage.setItem("oraclePickLedger",JSON.stringify(led.slice(0,200)));
-  SYNC_STATUS=`Sync import: ${added} new card(s), ${updated} graded update(s). Graded cards are never overwritten by pending ones.`;
+  SYNC_STATUS=`Sync import: ${added} new card(s) restored with legs, ${updated} pending card(s) graded from the file, ${protectedGraded} graded card(s) protected (never overwritten), ${keptPending} pending duplicate(s) kept as first seen${invalid?`, ${invalid} invalid entr${invalid===1?"y":"ies"} skipped`:""}.`;
  }catch(e){SYNC_STATUS="Import failed: "+e.message}
  render();
 }
 function syncHtml(){
  return `<section class="card"><h3>🔄 Device-local record sync (secondary)</h3>
- <p class="muted">No account/server in this GitHub app: export this device's paper record as a file, import it on another device. Merging is by card signature; a graded HIT/MISS is never overwritten by a pending copy. This never changes or merges into the canonical server settlement record in the Oracle Space.</p>
- <div class="grid"><button class="act" onclick="syncExport()">Export record</button>
+ <p class="muted">No account/server in this GitHub app: export this device's paper record as a file (graded + pending, $1 paper book, local 12-hour timestamps), import it on another device to restore the cards and their legs. Merging is by card signature; a graded HIT/MISS/PUSH is <b>never overwritten</b> by any imported copy, and a pending duplicate keeps its first-seen legs. This never changes or merges into the canonical server settlement record in the Oracle Space.</p>
+ <div class="grid"><button class="act" onclick="syncExport()">⬇ Export record JSON</button>
  <label class="act" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Import record<input type="file" accept="application/json" style="display:none" onchange="syncImport(this)"></label></div>
  <p class="muted">${esc(SYNC_STATUS)}</p></section>`;
 }
@@ -1781,7 +2083,8 @@ function render(){
  <p><b>🧠 Context:</b> matchup, pace proxy (game total vs board median), rest, home/away, form, blowout risk and volatility adjust each leg up to ±4 pts, every factor labeled. Anything not loaded shows unavailable — never guessed. Record checks whether context helps and whether chances calibrate.</p>
  <p><b>Weather / travel / referee:</b> outdoor NFL games get Open-Meteo forecast (wind/precip/cold downgrade passing, kicking and Overs); indoor games are labeled neutral. Away teams crossing 2+ time zones on short rest are downgraded. The referee is named from ESPN summary — tendencies are unavailable (no historical officiating feed) and never guessed, so they move nothing.</p>
  <p><b>Usage, defense, streaks, splits:</b> minutes (NBA) or targets+touches (NFL) last-3 vs last-10, opponent points-allowed defense, current hit/miss streaks, last-5 vs prior-5 and home/away splits all feed the capped context. <b>Correlation:</b> one leg per game, and cards stacked with Overs/one league get their combined chance shrunk and labeled.</p>
- <p><b>Share / widget / sync:</b> every card has a Share button. Record has a widget preview (real Home Screen widget needs the App Store app; ?widget=1 is a compact view) and export/import record sync between devices.</p>
+ <p><b>Freshness:</b> the sticky LIVE bar and the Picks/Board/News/Injuries headers always show when ESPN data last updated, its age, and FRESH / STALE / REFRESHING / PARTIAL. The board auto-refreshes every 30 min and news/injuries every 5 min while open; returning to the tab, reconnecting, or reopening catches up when due, and ↻ buttons refresh now (bypassing cached ESPN responses). A failed refresh never blanks the board — the last good set stays up, labeled STALE, and retries in about a minute.</p>
+ <p><b>Share / widget / sync:</b> every card has a Share button. Record has a widget preview (real Home Screen widget needs the App Store app; ?widget=1 is a compact view) plus export/import: JSON and CSV include graded + pending cards, HIT/MISS/PUSH, legs, local 12-hour timestamps and the $1-per-card paper book at fair odds; Copy summary pastes the headline record. Import restores cards/legs by signature and never overwrites a graded card.</p>
  <p><b>Record + alerts:</b> the <b>server settlement record</b> (Oracle Space server paper cards, graded vs ESPN finals) is canonical — Record shows it as the headline, currently unavailable in this GitHub app because no Oracle record feed is published yet, with the blocker stated and no invented numbers. Cards shown before a game also save on this device as a secondary copy and get HIT! / MISS stamps from ESPN results — nothing backfilled, never merged into the server record. Pre-tip alerts (Record, opt-in) fire while the app is open; no push server, so a closed app cannot alert.</p>
  <p class="muted">Paper-only reference. History is not a prediction: a 10/10 last-10 can still miss tonight.</p></section>${uiSettingsHtml()}`;
  if(ALERT.banner.length)el.innerHTML=alertBannerHtml()+el.innerHTML;
