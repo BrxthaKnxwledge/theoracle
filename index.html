@@ -313,11 +313,19 @@ function l10Candidates(){
    if(isPlayer&&!side)continue;
    if(!isPlayer&&!/^(h2h|spreads|totals|team_totals)$/.test(base))continue;
    const key=[r.sport,r.game,base,name,side,o.point].join("|");
-   const cand={sport:r.sport,game:r.game,commence:r.commence,market:r.market,base,name,side,point:o.point,price:o.price,book:r.book,away:r.away,home:r.home,offers:[{book:r.book,price:o.price}]};
+   // Opposite side in the SAME book/market, for juice-stripped (no-vig) fair.
+   const opp=r.outcomes.find(x=>x!==o&&x.price!=null&&(
+    isPlayer?(x.description===o.description&&x.point===o.point&&/^(over|under|yes|no)$/i.test(x.name||"")&&String(x.name).toLowerCase()!==String(o.name).toLowerCase())
+    :base==="totals"?(x.point===o.point&&x.name!==o.name)
+    :base==="team_totals"?(x.description===o.description&&x.point===o.point&&x.name!==o.name)
+    :x.name!==o.name));
+   const cand={sport:r.sport,game:r.game,commence:r.commence,market:r.market,base,name,side,point:o.point,price:o.price,book:r.book,away:r.away,home:r.home,offers:[{book:r.book,price:o.price}],
+    pairOffers:opp?[{book:r.book,price:o.price,oppPrice:opp.price}]:[]};
    const prev=seen.get(key);
    if(!prev)seen.set(key,cand);
    else{ // identical line at another book: keep every offer, best price leads
     if(!prev.offers.some(x=>x.book===r.book&&x.price===o.price))prev.offers.push({book:r.book,price:o.price});
+    for(const pr of cand.pairOffers)if(!prev.pairOffers.some(x=>x.book===pr.book&&x.price===pr.price&&x.oppPrice===pr.oppPrice))prev.pairOffers.push(pr);
     prev.offers.sort((a,b)=>b.price-a.price);
     if(o.price>prev.price){prev.price=o.price;prev.book=r.book}
    }
@@ -900,6 +908,7 @@ async function ensureInjuries(force){
 const INJ_NEWS_OUT=/ruled out|will miss|out for|won'?t play|will not play|sidelined for|placed on injured reserve|season-ending/i;
 const INJ_NEWS_RISK=/questionable|doubtful|game-time|day-to-day|injur|hurt|ankle|knee|hamstring|concussion|illness|sick|rest|load management|limited in practice|did not practice|missed practice|suspended|inactive/i;
 const INJ_NEWS_OK=/cleared|available|will play|expected to play|returns|full practice|probable/i;
+const ROLE_NEWS_RISK=/\bbench(ed)?\b|reserve|backup|depth chart|second unit|limited minutes|minutes restriction|snap count|reduced role|demoted|benched/i;
 function injLegAssessment(r){
  const flags=[];let penalty=0,excluded=false;
  const {byPlayer,teamLoad}=injIndex();
@@ -915,6 +924,8 @@ function injLegAssessment(r){
    const text=a.headline+" "+a.desc;
    if(INJ_NEWS_OUT.test(text)&&!INJ_NEWS_OK.test(a.headline)){
     flags.push({level:"out",label:"NEWS: ruled out / will miss — excluded (verify) · "+a.headline});excluded=true;
+   }else if(ROLE_NEWS_RISK.test(text)){
+    flags.push({level:"questionable",label:"ROLE/DEPTH −2 pts (counts as reserve) · "+a.headline});penalty=Math.max(penalty,.02);
    }else if(INJ_NEWS_RISK.test(text)&&!INJ_NEWS_OK.test(text)){
     flags.push({level:"questionable",label:"NEWS risk −4 pts · "+a.headline});penalty=Math.max(penalty,.04);
    }else if(INJ_NEWS_OK.test(text)){
@@ -970,7 +981,7 @@ function pickFlagsHtml(l){
 }
 function pickLegLineHtml(l,our){
  return `<div class="leg"><div class="row"><b>${esc(l10LineLabel(l))}</b><span>${our?'<span class="badge ok">OUR LINE</span>':fmt(l.price)}</span></div>
- <div class="muted">${l.hits}/${l.n} last ${l.n} · adjusted ${pct(l.adj)}${l.penalty?` (incl. −${Math.round(l.penalty*100)} pts injury/news)`:""} · ${our?"our fair "+fmt(l.fair):esc(l.book)} · ${esc(l.game)}</div>
+ <div class="muted">${l.hits}/${l.n} last ${l.n} · adjusted ${pct(l.adj)}${!our&&l.noVig!=null?` · juice-stripped fair ${pct(l.noVig)} · nudge ${l.nudge>=0?"+":""}${(l.nudge*100).toFixed(1)} pts (capped ±3)`:!our?" · no opposite side loaded — shrunk last-10 used":""}${l.penalty?` · −${Math.round(l.penalty*100)} pts injury/news/role`:""} · ${our?"our fair "+fmt(l.fair):esc(l.book)} · ${esc(l.game)}</div>
  ${pickFlagsHtml(l)}</div>`;
 }
 // Paper ledger: cards are saved on this device the first time they are shown
@@ -1093,13 +1104,27 @@ function pickSingleHtml(l,tags,source){
   :"NO BET — best price does not beat fair by 1.5+ pts after injury downgrades. Right leg, wrong price."}</p></article>`;
 }
 
-// ---- Real parlays: Last-10 pool + injury/news assessment, paper only ----
+// ---- Real parlays: Grok-style best cards, paper only ----
+// Fair chance starts juice-stripped: both sides of the same book/market with
+// the vig removed (median across loaded books). Then ONE capped nudge
+// (±3 pts max) from last-10 history vs that fair — nudges are capped and
+// are not a trained prediction. Injury/news/role downgrades subtract after.
+// No opposite side loaded = fall back to shrunk last-10, labeled as such.
+function grokNoVig(l){
+ const vals=(l.pairOffers||[]).map(pr=>{const a=implied(pr.price),b=implied(pr.oppPrice);return a/(a+b)})
+  .filter(v=>isFinite(v)&&v>0&&v<1).sort((a,b)=>a-b);
+ if(!vals.length)return null;
+ return vals.length%2?vals[(vals.length-1)/2]:(vals[vals.length/2-1]+vals[vals.length/2])/2;
+}
 function realPool(){
  const legs=L10.results.map(r=>{
   const a=injLegAssessment(r);
   const shrunk=(r.hits+1.5)/(r.n+3);
-  const adj=Math.min(.97,Math.max(.03,shrunk-a.penalty));
-  return{...r,adj,penalty:a.penalty,excluded:a.excluded,flags:a.flags,
+  const noVig=grokNoVig(r);
+  const nudge=noVig==null?0:Math.max(-.03,Math.min(.03,(shrunk-noVig)*.5));
+  const base=noVig==null?shrunk:noVig+nudge;
+  const adj=Math.min(.97,Math.max(.03,base-a.penalty));
+  return{...r,adj,shrunk,noVig,nudge,penalty:a.penalty,excluded:a.excluded,flags:a.flags,
    kind:r.base.startsWith("player_")?"Player":"Team",edgeLeg:adj-implied(r.price)};
  }).filter(l=>l.price>=-180&&l.price<=180);
  const excluded=legs.filter(l=>l.excluded);
@@ -1124,11 +1149,11 @@ function realBest(n,pool){
  return (mixed.length?mixed:all).sort((a,b)=>b.edge-a.edge)[0]||null;
 }
 function realCardHtml(c,n,tags){
- if(!c)return `<section class="card"><h3>Real ${n}-leg</h3><p class="muted">Not enough eligible legs (need ${n} different games after injury exclusions).</p></section>`;
- const save=pickCardSaveObj("book",`Real ${n}-leg`,c.legs,c.modelP,c.book);pickSave([save]);
+ if(!c)return `<section class="card"><h3>Best ${n}-leg on this board</h3><p class="muted">Not enough eligible legs (need ${n} different games after injury exclusions).</p></section>`;
+  const save=pickCardSaveObj("book",`Best ${n}-leg`,c.legs,c.modelP,c.book);pickSave([save]);
  return `<article class="pickcard"><div class="picktop"><span class="pickkind">👁️ Eye Pick · ${n}-leg parlay · book prices</span>
  <span>${tags.map(t=>`<span class="picktag ${t==="VALUE"?"value":t==="LONG SHOT"?"long":""}">${t}</span>`).join(" ")}</span></div>
- <div class="picktitle">Real ${n}-leg</div>
+ <div class="picktitle">Best ${n}-leg on this board</div>
  <div class="muted">${c.players} player · ${c.teams} team · one leg per game · prices −180 to +180 · ${esc(pickTiming(save.commence))}</div>
  ${pickStampHtml(save.sig)}
  <div class="pickchance"><span class="num">${Math.round(c.modelP*100)}%</span><span class="lbl">combined adjusted chance it hits<br>loses ~${((1-c.modelP)*10).toFixed(1)} of 10</span></div>
@@ -1166,7 +1191,7 @@ function realParlaysHtml(){
  if(parlayCache.key===cacheKey)return parlayCache.html;
  const {pool,excluded}=realPool();
  const seen=new Set();const exUniq=excluded.filter(l=>{const k=injNorm(l.name);if(seen.has(k))return false;seen.add(k);return true});
- const cards=[2,3,4,5].map(n=>({n,c:realBest(n,pool)}));
+ const cards=[3,4,5,2].map(n=>({n,c:realBest(n,pool)})); // Best 3/4/5 first, like a board
  const liveCards=cards.filter(x=>x.c);
  const safestCard=[...liveCards].sort((a,b)=>b.c.modelP-a.c.modelP)[0];
  const valueCard=[...liveCards].sort((a,b)=>(b.c.pass-a.c.pass)||(b.c.edge-a.c.edge))[0];
@@ -1177,9 +1202,9 @@ function realParlaysHtml(){
   :(safestLeg?pickSingleHtml(safestLeg,["SAFEST"],"book"):"")+(valueLeg?pickSingleHtml(valueLeg,["VALUE"],"book"):"");
  const html=`<section class="card"><h2>👁️ Eye Picks — real parlays (injury-checked)</h2>
  <p class="muted">${esc(injStatusText())}</p>${parlayButtons()}
- <p class="muted">Pool: ${pool.length} eligible legs from ${L10.results.length} graded lines across ${new Set(pool.map(l=>l.game)).size} games (top by adjusted edge, prices −180 to +180, one leg per game). Every card shows adjusted chance, risk, best price across loaded books, fair price, and the most worth paying. History + availability only — not a prediction, not a wager.</p></section>
- ${singles}
+ <p class="muted"><b>Best 3, Best 4 and Best 5 on this board</b> — player + team legs mixed when available, one leg per game, prices −180 to +180, fair furthest from the book price wins. Fair chance is juice-stripped from both sides of the same book, then one capped ±3-pt nudge from last-10 history (not a trained prediction); a star who has slid down the depth chart counts as a reserve (−2). Pool: ${pool.length} eligible legs from ${L10.results.length} graded lines across ${new Set(pool.map(l=>l.game)).size} games. Lines move — the number at a real book is the one that counts. Paper only, not a wager.</p></section>
  ${cards.map(({n,c})=>realCardHtml(c,n,[...(safestCard&&n===safestCard.n?["SAFEST"]:[]),...(valueCard&&n===valueCard.n?["VALUE"]:[]),...(n===5?["LONG SHOT"]:[])])) .join("")}
+ ${singles}
  ${exUniq.length?`<section class="card"><h3>Excluded by injuries/news (${exUniq.length})</h3>
  ${exUniq.slice(0,20).map(l=>`<div class="leg"><b>${esc(l.name)}</b> <span class="muted">${esc(l.game)}</span><div>${l.flags.map(f=>`<span class="badge out">${esc(f.label)}</span>`).join(" ")}</div></div>`).join("")}</section>`:""}`;
  const full=html+ourParlaysHtml();parlayCache={key:cacheKey,html:full};return full;
@@ -1203,7 +1228,8 @@ function render(){
  else el.innerHTML=`<section class="card"><h2>Learn</h2>
  <p><b>Fair price</b> turns a model chance into odds. <b>Edge</b> is model chance minus book-implied chance. <b>NO BET</b> is a result, not a failure.</p>
  <p><b>Our Lines vs book lines:</b> Our Lines are generated free from ESPN last-10 stats (median line, our fair odds) and labeled OUR LINE. Real Props are actual book prices from The Odds API. Only book prices can have edge; our-lines cards are always NO BET.</p>
- <p><b>Eye Picks:</b> every card shows adjusted chance (last-10 shrunk toward 50%, minus injury/news downgrade), how often it loses out of 10, a risk meter, the best price across loaded books, fair price, and the most worth paying (fair minus a 1.5-pt safety). SAFEST = highest chance, VALUE = best edge, LONG SHOT = 5-leg. Cards shown before a game save to the Record tab and get a HIT! / MISS stamp from ESPN results — nothing backfilled.</p>
+ <p><b>Eye Picks:</b> every card shows adjusted chance, how often it loses out of 10, a risk meter, the best price across loaded books, fair price, and the most worth paying (fair minus a 1.5-pt safety). SAFEST = highest chance, VALUE = best edge, LONG SHOT = 5-leg. Cards shown before a game save to the Record tab and get a HIT! / MISS stamp from ESPN results — nothing backfilled.</p>
+ <p><b>Best cards:</b> Best 3/4/5 on this board mix player + team legs, one per game, prices −180 to +180. Fair chance starts juice-stripped (both sides, vig removed, median across books), then one capped ±3-pt nudge from last-10 history — nudges are capped and are not a trained prediction. Depth-chart/reserve news counts a star as a reserve (−2 pts). No opposite side loaded means shrunk last-10 is used and labeled.</p>
  <p><b>Injuries + news:</b> real cards exclude out/doubtful players, downgrade questionable/day-to-day/probable and news-risk legs, and downgrade team legs by team injury load. No injury check = NO BET.</p>
  <p class="muted">Lines move in real markets, and the number at a real book is the one that counts. This lab shows real players, real teams, and real book prices, plus clearly labeled Our Lines generated from ESPN stats.</p></section>`;
 }
