@@ -50,7 +50,7 @@ th{color:var(--gold2);letter-spacing:.06em}
 
 /* ===== UI polish 2026-12-25: compact eye header, mobile-first ===== */
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
-body{overflow-x:hidden;padding-bottom:env(safe-area-inset-bottom)}
+body{overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
 header{padding:14px 16px 2px}
 .eye{width:min(132px,38vw);animation:eyeglow 4.5s ease-in-out infinite}
 @keyframes eyeglow{0%,100%{filter:drop-shadow(0 8px 20px rgba(0,0,0,.65)) drop-shadow(0 0 10px rgba(201,162,39,.22))}50%{filter:drop-shadow(0 8px 20px rgba(0,0,0,.65)) drop-shadow(0 0 24px rgba(201,162,39,.5))}}
@@ -141,7 +141,7 @@ header .sub{font-style:normal;color:var(--gold2);font-size:14px}
 nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));top:auto;z-index:20;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;padding:7px;border:1px solid rgba(212,175,55,.4);border-radius:22px;background:rgba(28,10,40,.94);box-shadow:0 18px 40px rgba(0,0,0,.55)}
 nav button{clip-path:none;border:0;border-radius:16px;background:transparent;color:#d9c6e6;min-height:48px;padding:6px 2px;font-size:11px;font-weight:650}
 nav button.on{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a1602;box-shadow:0 6px 18px rgba(212,175,55,.35)}
-.livebar{position:sticky;top:8px;z-index:15;background:rgba(36,16,47,.94);border-color:rgba(212,175,55,.45)}
+.livebar{position:sticky;top:calc(8px + env(safe-area-inset-top,0px));z-index:30;background:rgba(36,16,47,.96);border-color:rgba(212,175,55,.45);backdrop-filter:blur(10px);box-shadow:0 12px 28px rgba(0,0,0,.45)}
 main{max-width:760px;padding:6px 12px 30px}
 .card,.pickcard{clip-path:none;border-radius:22px;border:1px solid rgba(212,175,55,.32);background:linear-gradient(165deg,rgba(61,29,82,.97),rgba(35,14,50,.98) 55%,rgba(24,9,36,.99));box-shadow:0 18px 38px rgba(0,0,0,.45),inset 0 1px 0 rgba(243,210,122,.18)}
 .card:before,.pickcard:before{inset:0;border:0}
@@ -330,7 +330,7 @@ function uiHistoryHtml(){
  let h=[];try{h=JSON.parse(localStorage.getItem("oracleHistory")||"[]")}catch(e){}
  if(!h.length)return"";
  return `<section class="card"><h3>🕘 History on this device</h3>
- ${h.slice(0,15).map(x=>`<div class="leg"><b>${esc(x.label)}</b> <span class="muted">· ${esc(x.type)} · ${new Date(x.t).toLocaleString()}</span></div>`).join("")}
+ ${h.slice(0,15).map(x=>`<div class="leg"><b>${esc(x.label)}</b> <span class="muted">· ${esc(x.type)} · ${new Date(x.t).toLocaleString([],{hour12:true})}</span></div>`).join("")}
  <p><button class="chipbtn" onclick="localStorage.removeItem('oracleHistory');render()">Clear history</button></p></section>`;
 }
 function uiSpark(values,label){
@@ -429,7 +429,7 @@ function uiRestoreSnapshot(){
   const s=JSON.parse(localStorage.getItem("oracleSnapshot")||"null");
   if(!s||!s.results||!s.results.length)return;
   OUR.results=s.results;OUR.games=s.games||[];OUR.teamForm=s.teamForm||{};OUR.loadedAt=s.loadedAt||0;
-  OUR.status=`Showing ESPN lines saved on this device ${new Date(s.at).toLocaleString()} — refreshing live when possible.`;
+  OUR.status=`Showing ESPN lines saved on this device ${new Date(s.at).toLocaleString([],{hour12:true})} — refreshing live when possible.`;
   if(s.injuries&&s.injuries.length){NEWS.injuries=s.injuries;NEWS.articles=s.articles||[];NEWS.loadedAt=s.newsLoadedAt||0;
    NEWS.status="Showing saved injuries/headlines — refreshing live when possible."}
  }catch(e){}
@@ -780,7 +780,7 @@ async function loadOurLines(auto){
   OUR.results.sort((a,b)=>b.rate-a.rate||b.hits-a.hits||b.avg-a.avg);
   OUR.loadedAt=Date.now();
   OUR.status=OUR.results.length
-   ?`Generated ${OUR.results.length} ESPN lines from last-10 stats · ${OUR.games.length} upcoming games · updated ${new Date(OUR.loadedAt).toLocaleTimeString()}.`
+   ?`Generated ${OUR.results.length} ESPN lines from last-10 stats · ${OUR.games.length} upcoming games · updated ${new Date(OUR.loadedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true})}.`
    :"ESPN generated no lines right now (no upcoming games/logs found) — nothing guessed. Tap Refresh to retry.";
  }catch(e){OUR.status="ESPN lines failed: "+e.message+" — nothing guessed."}
  OUR.running=false;ensureInjuries();render();
@@ -929,12 +929,12 @@ const NEWS_LEAGUES=[{key:"nba",label:"NBA",sport:"basketball",league:"nba"},{key
 function openTab(t){tab=t;uiBuzz(10);uiHistory("tab",TAB_LABEL[t]||t);render();liveTick(true);window.scrollTo({top:0,behavior:UI.motion==="reduce"?"auto":"smooth"})}
 // ---- Live engine: ESPN lines 30 min, news/injuries 5 min, while open & visible ----
 const LIVE={on:localStorage.getItem("oracleLive")!=="off",lastRender:Date.now()};
-function liveFmt(t){return t?new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit"}):"—"}
+function liveFmt(t){return t?new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true}):"—"}
 function liveNextIn(due){const ms=due-Date.now();if(ms<=0)return"now";const m=Math.floor(ms/60000),sec=Math.floor(ms%60000/1000);return m?`in ${m}m ${sec}s`:`in ${sec}s`}
 function toggleLive(){LIVE.on=!LIVE.on;localStorage.setItem("oracleLive",LIVE.on?"on":"off");updateLiveBar();if(LIVE.on)liveTick(true)}
 function updateLiveBar(){
  const el=document.getElementById("liveBar");if(!el)return;
- el.innerHTML=`<span class="livedot${LIVE.on?"":" paused"}"></span><b>${LIVE.on?"LIVE":"PAUSED"}</b><span>${new Date().toLocaleTimeString()}</span>`+
+ el.innerHTML=`<span class="livedot${LIVE.on?"":" paused"}"></span><b>${LIVE.on?"LIVE":"PAUSED"}</b><span>${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true})}</span>`+
  `<span>ESPN lines ${liveFmt(OUR.loadedAt)} · next ${LIVE.on?liveNextIn(Math.max(OUR.loadedAt||0,OUR.attemptedAt||0)+30*60*1000):"paused"}</span>`+
  `<span>News/Injuries ${liveFmt(NEWS.loadedAt)} · next ${LIVE.on?liveNextIn((NEWS.loadedAt||0)+5*60*1000):"paused"}</span>`+
  `<button onclick="toggleLive()">${LIVE.on?"Pause auto":"Resume auto"}</button><button onclick="uiTogglePanel()" aria-label="Display and accessibility settings">⚙️</button>`;
@@ -977,7 +977,7 @@ async function loadNews(){
  inj.sort((a,b)=>sev(a.status)-sev(b.status)||a.player.localeCompare(b.player));
  art.sort((a,b)=>new Date(b.when)-new Date(a.when));
  NEWS.injuries=inj;NEWS.articles=art;NEWS.failed=failed;NEWS.loadedAt=Date.now();NEWS.loading=false;
- NEWS.status=(inj.length||art.length)?`ESPN · updated ${new Date().toLocaleTimeString()} · ${inj.length} injury listings · ${art.length} headlines${errors?` · ${errors} feed(s) unavailable`:""} · auto-refreshes every 5 min while open.`
+ NEWS.status=(inj.length||art.length)?`ESPN · updated ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true})} · ${inj.length} injury listings · ${art.length} headlines${errors?` · ${errors} feed(s) unavailable`:""} · auto-refreshes every 5 min while open.`
   :"ESPN feeds unavailable right now — nothing guessed. Tap Refresh to retry.";
  render();
 }
@@ -1002,7 +1002,7 @@ function newsHtml(){
  ${inj.length>80?`<p class="muted">Showing first 80 of ${inj.length} — search to narrow.</p>`:""}</section>
  <section class="card"><h3>📰 Headlines (${art.length})</h3>
  ${art.length?art.slice(0,30).map(a=>`<div class="leg"><b>${a.href?`<a href="${esc(a.href)}" target="_blank" rel="noopener" style="color:var(--gold2)">${esc(a.headline)}</a>`:esc(a.headline)}</b>
- <div class="muted">${esc(a.league)}${a.when?" · "+esc(new Date(a.when).toLocaleString()):""}${a.desc?`<br>${esc(a.desc)}`:""}</div></div>`).join(""):'<p class="muted">No headlines shown — load news first, or clear the search.</p>'}</section>`;
+ <div class="muted">${esc(a.league)}${a.when?" · "+esc(new Date(a.when).toLocaleString([],{hour12:true})):""}${a.desc?`<br>${esc(a.desc)}`:""}</div></div>`).join(""):'<p class="muted">No headlines shown — load news first, or clear the search.</p>'}</section>`;
 }
 
 // ---- Injury Report tab: dedicated NBA/NFL view over the same ESPN feed as News ----
@@ -1102,7 +1102,7 @@ function injStatusText(){
  if(!injChecked())return "Injury check not completed yet — real parlays stay NO BET until ESPN injuries load (auto-checks after props load).";
  const list=NEWS.injuries.map(x=>injClassify(x.status).level);
  const c=l=>list.filter(x=>x===l).length;
- return `Injuries checked ${new Date(NEWS.loadedAt).toLocaleTimeString()} (ESPN): ${c("out")} out · ${c("doubtful")} doubtful · ${c("questionable")} questionable/day-to-day · ${c("probable")} probable · ${NEWS.articles.length} headlines scanned${NEWS.failed&&NEWS.failed.length?` · FAILED: ${NEWS.failed.join(", ")} — those leagues NO BET until rechecked`:""}. Out/doubtful excluded; questionable downgraded.`;
+ return `Injuries checked ${new Date(NEWS.loadedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true})} (ESPN): ${c("out")} out · ${c("doubtful")} doubtful · ${c("questionable")} questionable/day-to-day · ${c("probable")} probable · ${NEWS.articles.length} headlines scanned${NEWS.failed&&NEWS.failed.length?` · FAILED: ${NEWS.failed.join(", ")} — those leagues NO BET until rechecked`:""}. Out/doubtful excluded; questionable downgraded.`;
 }
 async function ensureInjuries(force){
  if(NEWS.loading)return;
@@ -1167,7 +1167,7 @@ function pickRiskHtml(p){
 function pickTiming(commence){
  if(!commence)return"start time unavailable";
  const t=new Date(commence),mins=Math.round((t-Date.now())/60000);
- const when=t.toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"});
+ const when=t.toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"});
  if(mins<0)return `started ${when} · lines may be stale`;
  if(mins<20)return `starts in ${mins}m (${when}) · LATE — recheck injuries`;
  if(mins<=150)return `starts in ${mins}m (${when}) · IN THE 20–150m WINDOW`;
@@ -1263,7 +1263,7 @@ function pickRecordHtml(){
  const o=rec("our"),b=rec("book");
  const row=c=>`<div class="leg"><div class="row"><b>${esc(c.title)}</b><span>${(c.tags||[]).map(t=>`<span class="picktag ${t==="VALUE"?"value":t==="LONG SHOT"?"long":t==="OUR LINE"?"our":""}">${t}</span>`).join(" ")} <span class="badge ${c.source==="our"?"ok":""}">${c.source==="our"?"ESPN LINES":"LEGACY BOOK"}</span></span></div>
  ${pickStampHtml(c.sig)}
- <div class="muted">Called ${new Date(c.createdAt).toLocaleString()} · chance ${pct(c.chance)} · fair ${fmt(c.price)} · ${esc(pickTiming(c.commence))}${c.detail?" · legs: "+esc(c.detail):""}<br>${c.legs.map(l=>esc(l10LineLabel(l))).join(" + ")}</div></div>`;
+ <div class="muted">Called ${new Date(c.createdAt).toLocaleString([],{hour12:true})} · chance ${pct(c.chance)} · fair ${fmt(c.price)} · ${esc(pickTiming(c.commence))}${c.detail?" · legs: "+esc(c.detail):""}<br>${c.legs.map(l=>esc(l10LineLabel(l))).join(" + ")}</div></div>`;
  return `${alertSettingsHtml()}${uiRecordHtml()}${syncHtml()}${OUR.results.length?widgetHtml():""}
  <section class="card"><h2>Record — paper Eye Picks</h2>
  <div class="big">${o.w}–${o.l}${o.p?"–"+o.p:""}</div>
@@ -1369,7 +1369,7 @@ function alertTick(){
 function alertBannerHtml(){
  if(!ALERT.banner.length)return"";
  return ALERT.banner.map(a=>`<div class="alertbar" role="alert"><b>${esc(a.title)}</b><div>${esc(a.body)}</div>
- <div class="muted">${new Date(a.t).toLocaleTimeString()}</div></div>`).join("")
+ <div class="muted">${new Date(a.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true})}</div></div>`).join("")
  +`<p><button class="act" onclick="dismissAlerts()">Dismiss alerts</button></p>`;
 }
 
