@@ -76,68 +76,29 @@ th{color:var(--gold2);letter-spacing:.06em}
 <nav id="tabs"></nav><div class="livebar" id="liveBar" role="status" aria-live="polite"></div><main id="app"></main>
 <script>
 "use strict";
-// Synthetic fixture only. Invented names, invented prices. No external requests.
-const LEGS=[
-{id:1,sport:"Hoops",kind:"Player",game:"H1",label:"A. Vale over 24.5 points",match:"Comets @ Harbor",book:-115,model:.565},
-{id:2,sport:"Hoops",kind:"Team",game:"H1",label:"Under 221.5",match:"Comets @ Harbor",book:-110,model:.535},
-{id:3,sport:"Hoops",kind:"Player",game:"H2",label:"J. North over 8.5 assists",match:"Summit @ Rovers",book:105,model:.515},
-{id:4,sport:"Hoops",kind:"Team",game:"H2",label:"Summit +4.5",match:"Summit @ Rovers",book:-108,model:.545},
-{id:5,sport:"Hoops",kind:"Player",game:"H3",label:"M. Reed over 9.5 rebounds",match:"Lanterns @ Kingsmen",book:-125,model:.575},
-{id:6,sport:"Hoops",kind:"Team",game:"H3",label:"Over 228.5",match:"Lanterns @ Kingsmen",book:-112,model:.52},
-{id:7,sport:"Gridiron",kind:"Player",game:"G1",label:"T. Brooks over 64.5 rush yards",match:"Wolves @ Bayside",book:-118,model:.56},
-{id:8,sport:"Gridiron",kind:"Team",game:"G1",label:"Under 44.5",match:"Wolves @ Bayside",book:-110,model:.54},
-{id:9,sport:"Gridiron",kind:"Player",game:"G2",label:"R. Ellis over 5.5 receptions",match:"Forge @ Pilots",book:100,model:.525},
-{id:10,sport:"Gridiron",kind:"Team",game:"G2",label:"Forge -2.5",match:"Forge @ Pilots",book:-115,model:.55},
-{id:11,sport:"Gridiron",kind:"Player",game:"G3",label:"D. Hart over 1.5 pass TDs",match:"Cinders @ Vale",book:120,model:.49},
-{id:12,sport:"Gridiron",kind:"Team",game:"G3",label:"Over 47.5",match:"Cinders @ Vale",book:-105,model:.53},
-{id:13,sport:"Hoops",kind:"Player",game:"H4",label:"S. Quinn over 2.5 threes",match:"Orbit @ Foundry",book:-102,model:.535},
-{id:14,sport:"Hoops",kind:"Team",game:"H4",label:"Orbit moneyline (synthetic)",match:"Orbit @ Foundry",book:130,model:.465},
-{id:15,sport:"Gridiron",kind:"Player",game:"G4",label:"K. Moss over 38.5 receiving yards",match:"Harbor @ Summit",book:-130,model:.585},
-{id:16,sport:"Gridiron",kind:"Team",game:"G4",label:"Harbor +6.5",match:"Harbor @ Summit",book:-112,model:.545}
-];
+// Real players, teams, and prices only — loaded from The Odds API / ESPN.
 const implied=o=>o<0?(-o)/((-o)+100):100/(o+100);
 const toOdds=p=>p>=.5?Math.round(-100*p/(1-p)):Math.round(100*(1-p)/p);
 const fmt=o=>(o>0?"+":"")+o;
 const pct=(p,d=1)=>(p*100).toFixed(d)+"%";
-LEGS.forEach(l=>{l.fair=toOdds(l.model);l.edge=(l.model-implied(l.book))*100});
 function combos(arr,n,start=0,pick=[],out=[]){
  if(pick.length===n){out.push([...pick]);return out}
  for(let i=start;i<arr.length;i++){
    if(pick.some(p=>p.game===arr[i].game))continue; // one leg per game
    pick.push(arr[i]);combos(arr,n,i+1,pick,out);pick.pop();
  }return out}
-function grade(legs){
- const modelP=legs.reduce((a,l)=>a*l.model,1);
- const bookP=legs.reduce((a,l)=>a*implied(l.book),1);
- const fair=toOdds(modelP),book=toOdds(bookP);
- const edge=(modelP-bookP)*100;
- const players=legs.filter(l=>l.kind==="Player").length;
- const pass=edge>=1.5&&legs.every(l=>l.book>=-180&&l.book<=180);
- return{legs,modelP,bookP,fair,book,edge,players,teams:legs.length-players,pass,
-   evPerDollar:modelP*(book>0?book/100:100/(-book))-(1-modelP)};
-}
-function best(n){
- return combos(LEGS.filter(l=>l.book>=-180&&l.book<=180),n)
-  .map(grade).filter(c=>c.players>=1&&c.teams>=1)
-  .sort((a,b)=>b.edge-a.edge)[0];
-}
-const CARDS=[best(3),best(4),best(5)];
 let tab="Parlays";
-const TABS=["Real Props","Our Lines","Last 10","News","Injury Report","Parlays","Board","Hoops Props","Gridiron Props","Record","Learn"];let tab0="Real Props";tab="Real Props";
-function legHtml(l){return `<div class="leg"><div class="row"><b>${l.label}</b><span>${fmt(l.book)}</span></div>
-<div class="muted">${l.kind} · ${l.sport} · ${l.match} · fair ${fmt(l.fair)} · edge <span class="${l.edge>=0?"pos":"neg"}">${l.edge>=0?"+":""}${l.edge.toFixed(1)} pts</span></div></div>`}
-function cardHtml(c){
- const stake=c.pass?1:0;
- return `<section class="card"><div class="row"><h2>Best ${c.legs.length}-leg</h2><span class="badge">${c.pass?"GRADED · PAPER ONLY":"NO BET"}</span></div>
- <p class="muted">${c.players} player · ${c.teams} team · one leg per game · synthetic prices −180 to +180</p>
- <div class="big">${fmt(c.book)}</div>
- <p>Fair ${fmt(c.fair)} · <span class="${c.edge>=0?"pos":"neg"}">${c.edge>=0?"+":""}${c.edge.toFixed(1)} pts vs synthetic book</span><br>
- Model chance ${pct(c.modelP)} · book-implied ${pct(c.bookP)} · paper stake $${stake.toFixed(2)} · EV/$1 ${c.evPerDollar>=0?"+":""}$${c.evPerDollar.toFixed(2)}</p>
- ${c.legs.map(legHtml).join("")}
- <p class="muted">${c.pass?"Passes the synthetic edge gate. Paper only — not a wager.":"Fails the edge gate: NO BET. Right legs, wrong price."}</p></section>`}
-function board(list){return `<section class="card"><h2>Synthetic board</h2><p class="muted">Juice is stripped first in the lesson model. Nudges are capped and are not a trained prediction.</p>
-<table><tr><th>Leg</th><th>Book</th><th>Fair</th><th>Edge</th></tr>
-${list.map(l=>`<tr><td>${l.label}<br><span class="muted">${l.match}</span></td><td>${fmt(l.book)}</td><td>${fmt(l.fair)}</td><td class="${l.edge>=0?"pos":"neg"}">${l.edge.toFixed(1)}</td></tr>`).join("")}</table></section>`}
+const TABS=["Real Props","Our Lines","Last 10","News","Injury Report","Parlays","Real Board","NBA Props","NFL Props","Record","Learn"];let tab0="Real Props";tab="Real Props";
+function realBoardHtml(title,sport){
+ const rows=realState.rows.filter(r=>!sport||r.sport===sport);
+ const games=new Set(rows.map(r=>r.game)).size;
+ const head=`<section class="card"><h2>${esc(title)}</h2>
+ <p class="muted">Real players, real teams, and real book prices only — loaded from The Odds API. Only loaded real market boards appear here.</p>
+ <p class="muted">${rows.length?`${rows.length} real market boards · ${games} games`:"No real props loaded for this view yet."} ${esc(realState.status)} ${esc(realState.quota)}</p>
+ <p><button class="act" onclick="loadReal()">Load / refresh real props</button></p></section>`;
+ if(!rows.length)return head;
+ return head+rows.map(r=>`<section class="card"><h3>${esc(r.game)}</h3><p class="muted">${esc(r.when)} · ${esc(r.book)} · ${esc(r.market)}</p>${r.outcomes.map(o=>`<div class="leg"><div class="row"><b>${esc(o.description||o.name)}</b><span>${fmt(o.price)}</span></div><div class="muted">${esc(o.name)}${o.point!=null?" "+o.point:""}</div></div>`).join("")}</section>`).join("");
+}
 
 const NBA_MARKETS="player_points,player_points_q1,player_rebounds,player_rebounds_q1,player_assists,player_assists_q1,player_threes,player_blocks,player_steals,player_blocks_steals,player_turnovers,player_points_rebounds_assists,player_points_rebounds,player_points_assists,player_rebounds_assists,player_field_goals,player_frees_made,player_frees_attempts,player_first_basket,player_first_team_basket,player_double_double,player_triple_double,player_method_of_first_basket,player_fantasy_points,player_points_alternate,player_rebounds_alternate,player_assists_alternate,player_blocks_alternate,player_steals_alternate,player_turnovers_alternate,player_threes_alternate,player_points_assists_alternate,player_points_rebounds_alternate,player_rebounds_assists_alternate,player_points_rebounds_assists_alternate,player_fantasy_points_alternate".split(",");
 const NFL_MARKETS="player_assists,player_defensive_interceptions,player_field_goals,player_kicking_points,player_pass_attempts,player_pass_completions,player_pass_interceptions,player_pass_longest_completion,player_pass_rush_yds,player_pass_rush_reception_tds,player_pass_rush_reception_yds,player_pass_tds,player_pass_yds,player_pass_yds_q1,player_pats,player_receptions,player_reception_longest,player_reception_tds,player_reception_yds,player_rush_attempts,player_rush_longest,player_rush_reception_tds,player_rush_reception_yds,player_rush_tds,player_rush_yds,player_sacks,player_solo_tackles,player_tackles_assists,player_tds_over,player_tds,player_1st_td,player_anytime_td,player_last_td,player_assists_alternate,player_field_goals_alternate,player_kicking_points_alternate,player_pass_attempts_alternate,player_pass_completions_alternate,player_pass_interceptions_alternate,player_pass_longest_completion_alternate,player_pass_rush_yds_alternate,player_pass_rush_reception_tds_alternate,player_pass_rush_reception_yds_alternate,player_pass_tds_alternate,player_pass_yds_alternate,player_pats_alternate,player_receptions_alternate,player_reception_longest_alternate,player_reception_tds_alternate,player_reception_yds_alternate,player_rush_attempts_alternate,player_rush_longest_alternate,player_rush_reception_tds_alternate,player_rush_reception_yds_alternate,player_rush_tds_alternate,player_rush_yds_alternate,player_sacks_alternate,player_solo_tackles_alternate,player_tackles_assists_alternate".split(",");
@@ -185,7 +146,7 @@ try{
     realState.quota="Quota remaining: "+(r.headers.get("x-requests-remaining")||"?");
     if(!r.ok)continue;const d=await r.json();
     (d.bookmakers||[]).forEach(b=>b.markets.forEach(m=>realState.rows.push({sport,away:d.away_team,home:d.home_team,commence:d.commence_time,game:`${d.away_team} @ ${d.home_team}`,when:new Date(d.commence_time).toLocaleString(),book:b.title,market:m.key,outcomes:m.outcomes})));
-    realState.status=`Loaded ${realState.rows.length} market boards…`;if(tab==="Real Props"||tab==="Parlays")render();
+    realState.status=`Loaded ${realState.rows.length} market boards…`;if(tab==="Real Props"||tab==="Parlays"||tab==="Real Board"||tab==="NBA Props"||tab==="NFL Props")render();
    }}}
 realState.loadedAt=Date.now();
 const games=new Set(realState.rows.map(r=>r.game)).size;
@@ -655,7 +616,7 @@ function openTab(t){tab=t;render();liveTick(true)}
 // Props (Odds API, quota): 60 min (both leagues), pause at low quota.
 // News/Injuries (ESPN, free): 5 min on ALL tabs. Our Lines (ESPN-generated): auto-load + 30 min.
 // Last 10 (ESPN logs, cached): re-grades after each props load + every 30 min.
-// Parlays/Board/Record/Learn recompute on render; clock ticks every second.
+// Parlays/Real Board/Record/Learn recompute on render; clock ticks every second.
 // Hidden/background tab pauses (browsers throttle timers) and catches up on return.
 const LIVE={on:localStorage.getItem("oracleLive")!=="off",lastRender:Date.now()};
 function livePropsMs(){return 60*60*1000} // both leagues per load: 60m protects free quota
@@ -956,25 +917,22 @@ function render(){
  LIVE.lastRender=Date.now();updateLiveBar();
  document.getElementById("tabs").innerHTML=TABS.map(t=>`<button class="${t===tab?"on":""}" onclick="openTab('${t}')">${t}</button>`).join("");
  const el=document.getElementById("app");
- const passing=CARDS.filter(c=>c.pass).length;
  if(tab==="Real Props")el.innerHTML=realHtml();
  else if(tab==="Our Lines")el.innerHTML=ourLinesHtml();
  else if(tab==="Last 10")el.innerHTML=last10Html();
  else if(tab==="News")el.innerHTML=newsHtml();
  else if(tab==="Injury Report")el.innerHTML=injuryHtml();
- else if(tab==="Parlays")el.innerHTML=realParlaysHtml()+`<section class="card"><h2>Synthetic lesson board</h2><p class="muted">Invented names/prices below teach the math only. Real injury-checked cards are above.</p></section><p>The best 3-, 4-, and 5-leg synthetic parlays on this board. Each mixes player props with team sides, one leg per game, using prices where the fair number is furthest ahead of the synthetic book.</p>
- <p class="muted">Paper stake total: ${passing} passing × $1.00 = $${passing.toFixed(2)} · rejected cards $0</p>${CARDS.map(cardHtml).join("")}
- <section class="card"><h3>Correlation trap</h3><p class="muted">Two legs from the same game can secretly be the same bet twice. This board refuses same-game legs instead of pretending they are independent.</p></section>`;
- else if(tab==="Board")el.innerHTML=board(LEGS);
- else if(tab==="Hoops Props")el.innerHTML=board(LEGS.filter(l=>l.sport==="Hoops"));
- else if(tab==="Gridiron Props")el.innerHTML=board(LEGS.filter(l=>l.sport==="Gridiron"));
+ else if(tab==="Parlays")el.innerHTML=realParlaysHtml();
+ else if(tab==="Real Board")el.innerHTML=realBoardHtml("Real Board");
+ else if(tab==="NBA Props")el.innerHTML=realBoardHtml("NBA Props","basketball_nba");
+ else if(tab==="NFL Props")el.innerHTML=realBoardHtml("NFL Props","americanfootball_nfl");
  else if(tab==="Record")el.innerHTML=`<section class="card"><h2>Public record</h2><div class="big">0–0</div>
- <p>Paper stake total $${passing.toFixed(2)} (${passing} passing × $1.00). No graded synthetic cards yet. Nothing is backfilled, and synthetic results never prove real-market skill.</p></section>`;
+ <p>No graded real paper cards yet. Nothing is backfilled or invented; the record starts empty and only real graded cards will count.</p></section>`;
  else el.innerHTML=`<section class="card"><h2>Learn</h2>
  <p><b>Fair price</b> turns a model chance into odds. <b>Edge</b> is model chance minus book-implied chance. <b>NO BET</b> is a result, not a failure.</p>
  <p><b>Our Lines vs book lines:</b> Our Lines are generated free from ESPN last-10 stats (median line, our fair odds) and labeled OUR LINE. Real Props are actual book prices from The Odds API. Only book prices can have edge; our-lines cards are always NO BET.</p>
  <p><b>Injuries + news:</b> real cards exclude out/doubtful players, downgrade questionable/day-to-day/probable and news-risk legs, and downgrade team legs by team injury load. No injury check = NO BET.</p>
- <p class="muted">Lines move in real markets, and the number at a real book is the one that counts — this lab uses invented prices only, so it teaches math, not picks.</p></section>`;
+ <p class="muted">Lines move in real markets, and the number at a real book is the one that counts. This lab shows real players, real teams, and real book prices, plus clearly labeled Our Lines generated from ESPN stats.</p></section>`;
 }
 render();
 liveTick(true); // auto-load props (if key saved) + news/injuries on open, every tab
