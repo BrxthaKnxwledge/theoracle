@@ -226,6 +226,54 @@ html[data-theme="parchment"] .pricechip{background:rgba(255,255,255,.7)}
  nav{left:50%;right:auto;transform:translateX(-50%);width:min(640px,94vw)}
  .livebar{max-width:920px}
 }
+
+/* ===== v25 display upgrades: sticky best bar/glance/ring/ticker/skeleton/
+   crosshair sparklines/explain/shapes/share canvas (display-only) ===== */
+body{padding-bottom:calc(168px + env(safe-area-inset-bottom))}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:52px}
+nav button .tabicon{font-size:17px;line-height:1}
+nav button .tablabel{font-size:10.5px;line-height:1.1}
+nav button.on{box-shadow:0 6px 18px rgba(212,175,55,.35),inset 0 -3px 0 #2a1602}
+#ticker{max-width:760px;margin:8px auto 0;width:calc(100% - 24px);overflow:hidden;border:1px solid rgba(212,175,55,.4);border-radius:999px;background:rgba(28,10,40,.92);color:var(--gold2);font-size:12.5px;font-weight:700;white-space:nowrap}
+#ticker .ticktrack{display:inline-flex;padding:8px 0;animation:tickscroll 36s linear infinite;will-change:transform}
+#ticker .tickgroup{display:inline-flex;gap:28px;padding-right:28px}
+#ticker:hover .ticktrack,#ticker:focus-within .ticktrack,#ticker:active .ticktrack{animation-play-state:paused}
+#ticker .ticklabel{color:#fff;letter-spacing:.14em}
+@keyframes tickscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+#bestBar{position:fixed;left:10px;right:10px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:19;max-width:728px;margin:auto;display:none;align-items:center;gap:10px;width:calc(100% - 20px);text-align:left;cursor:pointer;font-family:inherit;color:var(--ink);background:linear-gradient(180deg,rgba(61,29,82,.97),rgba(28,10,40,.97));border:1px solid var(--gold);border-radius:18px;padding:9px 14px;box-shadow:0 16px 36px rgba(0,0,0,.55)}
+#bestBar.show{display:flex}
+#bestBar .bbpct{font-size:30px;font-weight:850;color:#fff;line-height:1;white-space:nowrap}
+#bestBar .bbmain{min-width:0;flex:1}
+#bestBar .bbtop{display:block;font-size:10.5px;letter-spacing:.16em;color:var(--gold2);font-weight:800;white-space:nowrap}
+#bestBar .bblegs{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.glance{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px solid rgba(212,175,55,.55);border-radius:18px;padding:14px;margin:12px 0;background:linear-gradient(165deg,rgba(212,175,55,.16),rgba(18,6,28,.55))}
+.glance .gnum{font-size:clamp(56px,17vw,84px);font-weight:900;line-height:.95;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.6)}
+.glance .gmain{flex:1;min-width:min(240px,100%)}
+.glance .glegs{font-size:15px;line-height:1.55;margin:6px 0}
+.ringwrap{text-align:center;min-width:96px}
+.ringwrap .ringlbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);line-height:1.4}
+.ringwrap .ringcount{font-size:15px;font-weight:800;color:var(--gold2)}
+.skel{border:1px solid rgba(212,175,55,.3);border-radius:18px;padding:16px;margin:12px 0;background:rgba(28,10,40,.6)}
+.skel i{display:block;height:16px;border-radius:8px;margin:10px 0;background:linear-gradient(90deg,rgba(234,217,176,.12) 25%,rgba(234,217,176,.34) 50%,rgba(234,217,176,.12) 75%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+.skel i.bigline{height:52px;width:46%}
+.skel i.short{width:62%}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.explainbtn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;border-radius:50%;border:1px solid var(--gold);background:transparent;color:var(--gold2);font-weight:900;font-family:inherit;cursor:pointer;vertical-align:middle;margin-left:6px;padding:0}
+.sparkwrap{display:inline-block;vertical-align:middle;max-width:100%}
+.sparkwrap .spark{display:block;touch-action:pan-y;cursor:crosshair}
+.sparkwrap .spark.big{width:min(340px,100%);height:auto}
+.sparkread{display:block;font-size:12px;color:var(--gold2);min-height:16px;line-height:1.35}
+html[data-font="xlarge"] body{font-size:20px}
+html[data-font="xlarge"] .muted{font-size:17px}
+html[data-font="xlarge"] nav button .tablabel{font-size:11.5px}
+html[data-shapes="on"] .pos:before{content:"▲ "}
+html[data-shapes="on"] .neg:before{content:"▼ "}
+html[data-shapes="on"] .stamp:not(.miss):not(.push):before{content:"● "}
+html[data-shapes="on"] .stamp.miss:before{content:"■ "}
+html[data-shapes="on"] .stamp.push:before{content:"◆ "}
+@media(prefers-reduced-motion:reduce){#ticker .ticktrack,.skel i{animation:none}#ticker{overflow-x:auto}}
+html[data-motion="reduce"] #ticker{overflow-x:auto}
+@media(orientation:landscape) and (min-width:700px){#bestBar{left:50%;right:auto;transform:translateX(-50%);width:min(728px,94vw)}}
 </style></head><body>
 <header>
 <!-- Original all-seeing-eye artwork drawn for this app; no game assets or insignia. -->
@@ -251,12 +299,12 @@ html[data-theme="parchment"] .pricechip{background:rgba(255,255,255,.7)}
 <div class="kicker">The Eye Watches The Price</div><h1>THE ORACLE</h1>
 <div class="rule"><span></span></div>
 <p class="sub">It sees the price before the game speaks.</p></header>
-<a class="skiplink" href="#app">Skip to picks</a><div class="banner">Paper-only · ESPN lines only · No API key · Not a wager.</div>
-<nav id="tabs" role="tablist" aria-label="Oracle sections"></nav><div id="offlineBar" role="status" aria-live="polite"></div><div class="livebar" id="liveBar" role="status" aria-live="polite"></div><main id="app" aria-label="Oracle content"></main><div id="pullEye" aria-hidden="true">👁️</div><div id="uiOverlay"></div>
+<a class="skiplink" href="#app">Skip to picks</a><div class="banner">Paper-only · ESPN lines only · Not a wager.</div>
+<nav id="tabs" role="tablist" aria-label="Oracle sections"></nav><div id="offlineBar" role="status" aria-live="polite"></div><div class="livebar" id="liveBar" role="status" aria-live="polite"></div><div id="ticker" aria-label="ESPN games ticker"></div><main id="app" aria-label="Oracle content"></main><button id="bestBar" type="button" aria-label="Best paper card — open Picks" onclick="openTab('Parlays')"></button><div id="pullEye" aria-hidden="true">👁️</div><div id="uiOverlay"></div>
 <script>
 "use strict";
 // ESPN only: real players/teams, lines generated from ESPN last-10 stats.
-// Remove any previously saved Odds API key/settings — no key is used anymore.
+// ESPN only: clear settings saved by any older feed — none is used anymore.
 try{["oracleOddsKey","oracleLeague2","oracleScope","oracleBoardFilter","oracleLineHistory"].forEach(k=>localStorage.removeItem(k))}catch(e){}
 const implied=o=>o<0?(-o)/((-o)+100):100/(o+100);
 const toOdds=p=>p>=.5?Math.round(-100*p/(1-p)):Math.round(100*(1-p)/p);
@@ -276,13 +324,13 @@ const esc=x=>String(x??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 // ---- UI layer: sticky/filters/swipe/pull/haptics/search/favorites/landscape/
 // themes/accessibility/sparkline/offline/export/onboarding/compare/history ----
 // Display/device only: no line, chance, record or grading math changes.
-const UI=(()=>{try{return{theme:"plum",font:"normal",contrast:"normal",motion:"auto",haptics:true,onboarded:false,...JSON.parse(localStorage.getItem("oracleUi")||"{}")}}catch(e){return{theme:"plum",font:"normal",contrast:"normal",motion:"auto",haptics:true,onboarded:false}}})();
+const UI=(()=>{try{return{theme:"plum",font:"normal",contrast:"normal",motion:"auto",haptics:true,shapes:true,onboarded:false,...JSON.parse(localStorage.getItem("oracleUi")||"{}")}}catch(e){return{theme:"plum",font:"normal",contrast:"normal",motion:"auto",haptics:true,shapes:true,onboarded:false}}})();
 const BOARD={q:"",kind:"all",sort:"rate",min:0,favOnly:false};
 function uiSave(){try{localStorage.setItem("oracleUi",JSON.stringify(UI))}catch(e){}}
 function uiApply(){
  const h=document.documentElement;if(!h||!h.dataset)return;
  h.dataset.theme=UI.theme;h.dataset.font=UI.font;h.dataset.contrast=UI.contrast;
- h.dataset.motion=UI.motion==="reduce"?"reduce":"auto";
+ h.dataset.motion=UI.motion==="reduce"?"reduce":"auto";h.dataset.shapes=UI.shapes===false?"off":"on";
  const meta=document.querySelector('meta[name="theme-color"]');
  if(meta)meta.setAttribute("content",{plum:"#160a1e",stone:"#171310",midnight:"#04120a",parchment:"#f3e9d2"}[UI.theme]||"#160a1e");
 }
@@ -337,12 +385,20 @@ function uiHistoryHtml(){
  ${h.slice(0,15).map(x=>`<div class="leg"><b>${esc(x.label)}</b> <span class="muted">· ${esc(x.type)} · ${new Date(x.t).toLocaleString([],{hour12:true})}</span></div>`).join("")}
  <p><button class="chipbtn" onclick="localStorage.removeItem('oracleHistory');render()">Clear history</button></p></section>`;
 }
-function uiSpark(values,label){
- const v=(values||[]).filter(x=>isFinite(x)).slice().reverse(); // oldest -> newest
+function uiSpark(values,label,opts){
+ opts=opts||{};
+ let v=(values||[]).map(x=>isFinite(x)?+x:null);
+ let labels=opts.labels?opts.labels.slice():null;
+ if(!opts.chronological){v=v.slice().reverse();if(labels)labels=labels.slice().reverse()} // oldest -> newest
+ const keep=v.map((x,i)=>x==null?-1:i).filter(i=>i>=0);
+ v=keep.map(i=>v[i]);if(labels)labels=keep.map(i=>labels[i]||"");
  if(v.length<2)return"";
- const min=Math.min(...v),max=Math.max(...v),range=(max-min)||1;
- const pts=v.map((x,i)=>`${(i/(v.length-1)*72).toFixed(1)},${(22-((x-min)/range)*18).toFixed(1)}`).join(" ");
- return `<svg class="spark" width="76" height="26" viewBox="0 0 76 26" role="img" aria-label="${esc(label||"Last games trend")}"><polyline points="${pts}" fill="none" stroke="var(--gold2)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+ const w=opts.w||76,h=opts.h||26,pad=4;
+ const min=Math.min(...v,opts.zero?0:Infinity),max=Math.max(...v,opts.zero?0:-Infinity),range=(max-min)||1;
+ const X=i=>pad+i/(v.length-1)*(w-2*pad),Y=x=>h-5-((x-min)/range)*(h-10);
+ const pts=v.map((x,i)=>`${X(i).toFixed(1)},${Y(x).toFixed(1)}`).join(" ");
+ const zero=opts.zero&&min<0&&max>0?`<line x1="${pad}" x2="${w-pad}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="rgba(234,217,176,.45)" stroke-dasharray="3 3"/>`:"";
+ return `<span class="sparkwrap"><svg class="spark${opts.big?" big":""}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" tabindex="0" aria-label="${esc(label||"Trend")} — touch or tap the line to read each point" data-vals="${esc(JSON.stringify(v))}" data-labels="${esc(JSON.stringify(labels||[]))}" data-fmt="${esc(opts.fmt||"plain")}">${zero}<polyline points="${pts}" fill="none" stroke="var(--gold2)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><line class="sparkx" y1="2" y2="${h-2}" stroke="#fff" stroke-width="1" opacity="0"/><circle class="sparkdot" r="4" fill="#fff" stroke="var(--gold)" stroke-width="2" opacity="0"/></svg><span class="sparkread" aria-live="polite"></span></span>`;
 }
 function uiRecordSparkHtml(){
  const graded=pickLedger().filter(c=>c.status!=="pending").slice().reverse();
@@ -515,10 +571,11 @@ function uiSettingsHtml(){
  const chk=(k,label)=>`<label class="setrow"><span>${label}</span><input type="checkbox"${UI[k]?" checked":""} onchange="UI.${k}=this.checked;uiSave();uiApply();uiBuzz(10);render()"></label>`;
  return `<section class="card" aria-label="Display and accessibility settings"><h3>⚙️ Display &amp; accessibility</h3>
  <div class="setrow"><span>Theme</span>${sel("theme",[["plum","Plum / gold"],["stone","Stone / gold"],["midnight","Midnight green"],["parchment","Parchment light"]])}</div>
- <div class="setrow"><span>Text size</span>${sel("font",[["normal","Normal"],["large","Large"]])}</div>
+ <div class="setrow"><span>Text size</span>${sel("font",[["normal","Normal"],["large","Large"],["xlarge","Extra large"]])}</div>
  <div class="setrow"><span>Contrast</span>${sel("contrast",[["normal","Normal"],["high","High"]])}</div>
  <div class="setrow"><span>Motion</span>${sel("motion",[["auto","Auto"],["reduce","Reduce motion"]])}</div>
  ${chk("haptics","Haptics (vibration on taps, where supported)")}
+ ${chk("shapes","Colorblind-safe shapes + labels (● hit / ■ miss, ▲ up / ▼ down)")}
  <p class="muted">Swipe left/right to change tabs · pull down at the top to refresh · ★ favorites and ⚖ compare live on the Board. Landscape shows two columns.</p>
  <div class="chiprow">
  <button class="chipbtn" onclick="uiExport('json')">⬇ Export record JSON</button>
@@ -530,11 +587,12 @@ function uiSettingsHtml(){
 }
 function uiRecordHtml(){
  const s=recordSummary(pickLedger()),b=s.paper_book;
- return `<section class="card"><h3>⬇ Export &amp; share (device-local, secondary)</h3>${uiRecordSparkHtml()}
+ return `<section class="card"><h3>⬇ Export &amp; share (device-local, secondary)</h3>${equityHtml()}${uiRecordSparkHtml()}
  <p class="muted">Export includes graded + pending cards, HIT/MISS/PUSH, legs, local 12-hour timestamps, and the <b>$1-per-card paper book at fair odds</b>: ${s.hits} HIT – ${s.misses} MISS${s.pushes?" – "+s.pushes+" PUSH":""} · ${s.pending} pending · graded staked ${money(b.graded_staked)} · returned ${money(b.returned)} · net <b>${money(b.net_pl)}</b>${b.roi_graded==null?"":` (${b.roi_graded>=0?"+":""}${(b.roi_graded*100).toFixed(1)}% graded)`} · ${money(b.pending_paper_at_risk)} paper pending. This is the device-local secondary record — not the canonical server settlement record.</p>
  <div class="chiprow"><button class="chipbtn" onclick="uiExport('json')">⬇ Record JSON</button>
  <button class="chipbtn" onclick="uiExport('csv')">⬇ Record CSV</button>
- <button class="chipbtn" onclick="uiCopyRecord()">Copy summary</button></div></section>
+ <button class="chipbtn" onclick="uiCopyRecord()">Copy summary</button>
+ <button class="chipbtn" onclick="shareRecordCanvas()">Share record image</button></div></section>
  ${uiHistoryHtml()}`;
 }
 let UI_PANEL=false;
@@ -550,6 +608,11 @@ function uiOverlay(){
   <p class="muted">Swipe between tabs, pull down to refresh. Themes, text size, contrast and motion live under ⚙️.</p>
   <button class="act" onclick="UI.onboarded=true;uiSave();uiBuzz(18);uiOverlay()">Got it — open the eye</button>
   </div></div>`;return;
+ }
+ if(EXPLAIN){
+  el.innerHTML=`<div class="overlay" role="dialog" aria-modal="true" aria-label="Plain-English explanation"><div class="sheet">
+  <h2>${esc(EXPLAIN.title)}</h2><p>${esc(EXPLAIN.body)}</p>
+  <p><button class="act" onclick="closeExplain()">Got it</button></p></div></div>`;return;
  }
  el.innerHTML=UI_PANEL?`<div class="overlay" role="dialog" aria-modal="true" aria-label="Settings"><div class="sheet">
  ${uiSettingsHtml()}<p><button class="act" onclick="uiTogglePanel()">Close</button></p></div></div>`:"";
@@ -583,7 +646,7 @@ function uiRestoreSnapshot(){
    NEWS.status=`Showing saved injuries/headlines — updated ${fmtLocal12(NEWS.loadedAt)} (${fmtAge(Date.now()-NEWS.loadedAt)})${Date.now()-NEWS.loadedAt>5*60*1000?" — STALE":""} — refreshing live when possible.`}
  }catch(e){}
 }
-function uiAfterRender(){uiOfflineBar();uiSaveSnapshot();uiOverlay()}
+function uiAfterRender(){uiOfflineBar();uiSaveSnapshot();uiOverlay();updateTicker();updateBestBar();attachSparks();animateNumbers()}
 // Swipe between tabs + pull-to-refresh (touch only; ignores inputs/tables).
 (function(){
  let sx=0,sy=0,pulling=false;
@@ -605,7 +668,7 @@ function uiAfterRender(){uiOfflineBar();uiSaveSnapshot();uiOverlay()}
    Promise.allSettled([loadOurLines(),loadNews()]) /* manual: bypasses ESPN caches */.finally(()=>{if(eye)eye.classList.remove("show","spin")});
    return;
   }
-  if(Math.abs(dx)>72&&Math.abs(dy)<56&&!(e.target.closest&&e.target.closest("table"))){
+  if(Math.abs(dx)>72&&Math.abs(dy)<56&&!(e.target.closest&&e.target.closest("table,.sparkwrap,#ticker,#bestBar"))){
    const i=TABS.indexOf(tab),next=dx<0?Math.min(TABS.length-1,i+1):Math.max(0,i-1);
    if(next!==i)openTab(TABS[next]);
   }
@@ -614,6 +677,278 @@ function uiAfterRender(){uiOfflineBar();uiSaveSnapshot();uiOverlay()}
  window.addEventListener("online",uiOfflineBar);
 })();
 function uiInit(){uiApply();uiRestoreSnapshot();uiOfflineBar()}
+
+
+// ---- v25 display layer: sticky best bar, glance, tip-off ring, ticker,
+// skeleton, animated numbers, sparkline crosshair, tap-to-explain,
+// $1 equity sparkline, share-card canvas. Display only: reads the same
+// ESPN board/record the cards already use; saves nothing, grades nothing.
+const TAB_ICON={"Parlays":"👁️","Real Props":"▦","News":"📰","Injury Report":"✚","Record":"◎","Learn":"?"};
+let EXPLAIN=null;
+const EXPLAIN_TEXT={
+ chance:{title:"What does this % mean?",body:"It is the combined adjusted chance that every leg on this paper card hits, based on each leg's last-10 ESPN history plus injury/context adjustments. 40% means cards like this would be expected to hit about 4 times in 10 over a long run — and miss about 6. It is history, not a promise."},
+ fair:{title:"What are fair odds?",body:"Fair odds are the price that matches the chance exactly, with no margin built in. If the chance is 50%, fair is even money. These are our ESPN-generated reference prices, not prices from any book — paper only."},
+ paper:{title:"What does paper-only mean?",body:"No real money, no orders, no wager. Cards are tracked like a scoreboard so the record — wins and losses — can be graded honestly against ESPN results. The $1 paper book pretends $1 was staked per card at fair odds just to keep score."},
+ ring:{title:"What is the ring?",body:"The ring fills as the next loaded ESPN game gets closer, counting down to tip-off/kickoff over the final 24 hours. If no upcoming game is loaded it says unavailable instead of guessing a start time."},
+ equity:{title:"What is the $1 equity line?",body:"Each graded paper card pretends $1 was staked at its fair odds. HIT adds the paper profit, MISS loses the $1, PUSH returns it. The line is the running total, oldest to newest. Touch it to read each card. Pending cards are not counted yet."},
+ freshness:{title:"FRESH vs STALE",body:"FRESH means the ESPN data updated within its normal window. STALE means the last good data is still shown but a refresh is overdue or failed — treat it as older information, never as live."}
+};
+function explainBtn(topic){return `<button type="button" class="explainbtn" aria-label="Explain in plain English: ${esc(EXPLAIN_TEXT[topic]?.title||topic)}" onclick="openExplain('${topic}')">?</button>`}
+function openExplain(topic){EXPLAIN=EXPLAIN_TEXT[topic]||null;uiBuzz(10);uiOverlay()}
+function closeExplain(){EXPLAIN=null;uiOverlay()}
+function skeletonHtml(label){
+ return `<section class="skel" aria-label="${esc(label||"Loading")}"><p class="muted">${esc(label||"Loading ESPN data…")}</p><i class="bigline"></i><i></i><i class="short"></i><i></i></section>`;
+}
+let BEST_CACHE={key:"",best:null};
+function bestCardData(){
+ if(!OUR.results.length)return null;
+ const key=[OUR.loadedAt,OUR.results.length,NEWS.loadedAt,NEWS.injuries.length].join("|");
+ if(BEST_CACHE.key===key)return BEST_CACHE.best;
+ let best=null;
+ try{
+  const {pool}=ourPool();
+  for(const n of[3,4,5,2]){const c=ourBest(n,pool);if(c&&(!best||c.modelP>best.c.modelP))best={n,c}}
+ }catch(e){best=null}
+ BEST_CACHE={key,best};
+ return best;
+}
+function nextTip(){
+ const now=Date.now();
+ const fromGames=(OUR.games||[]).filter(g=>g.commence&&new Date(g.commence)>now)
+  .sort((a,b)=>new Date(a.commence)-new Date(b.commence))[0];
+ if(fromGames)return{t:new Date(fromGames.commence).getTime(),game:fromGames.game};
+ const fromLegs=(OUR.results||[]).filter(r=>r.commence&&new Date(r.commence)>now)
+  .sort((a,b)=>new Date(a.commence)-new Date(b.commence))[0];
+ return fromLegs?{t:new Date(fromLegs.commence).getTime(),game:fromLegs.game}:null;
+}
+function countdownText(ms){
+ if(ms<=0)return"starting now";
+ const m=Math.round(ms/60000);
+ if(m<60)return m+"m";
+ const h=Math.floor(m/60);
+ if(h<24)return h+"h "+String(m%60).padStart(2,"0")+"m";
+ return Math.floor(h/24)+"d "+(h%24)+"h";
+}
+function ringHtml(){
+ const tip=nextTip(),C=2*Math.PI*34;
+ if(!tip)return `<div class="ringwrap"><svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="Next tip-off unavailable"><circle cx="42" cy="42" r="34" fill="none" stroke="rgba(234,217,176,.3)" stroke-width="7" stroke-dasharray="4 6"/><text x="42" y="48" text-anchor="middle" fill="var(--muted)" font-size="20" font-weight="800">—</text></svg><div class="ringlbl">Next tip-off</div><div class="ringcount">Unavailable</div><div class="ringlbl">no upcoming ESPN game loaded</div></div>`;
+ const ms=tip.t-Date.now(),frac=Math.min(1,Math.max(0,1-ms/(24*3600*1000)));
+ const when=new Date(tip.t).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit",hour12:true});
+ return `<div class="ringwrap"><svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="Next tip-off in ${countdownText(ms)}: ${esc(tip.game)}"><circle cx="42" cy="42" r="34" fill="none" stroke="rgba(234,217,176,.22)" stroke-width="7"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--gold2)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-frac)).toFixed(1)}" transform="rotate(-90 42 42)"/><text x="42" y="48" text-anchor="middle" fill="#fff" font-size="15" font-weight="850">${countdownText(ms)}</text></svg><div class="ringlbl">Next tip-off${explainBtn("ring")}</div><div class="ringcount">${esc(when)}</div><div class="ringlbl">${esc(tip.game)}</div></div>`;
+}
+function glanceHtml(){
+ if(!OUR.results.length)return OUR.running?skeletonHtml("Generating ESPN lines — best card loading…")
+  :`<div class="glance"><div class="gmain"><div class="pickkind">👁️ Best card · PAPER ONLY${explainBtn("paper")}</div><p class="muted">Best card unavailable — no ESPN lines loaded yet. Nothing is guessed.</p></div>${ringHtml()}</div>`;
+ const best=bestCardData();
+ if(!best)return `<div class="glance"><div class="gmain"><div class="pickkind">👁️ Best card · PAPER ONLY${explainBtn("paper")}</div><p class="muted">Best card unavailable — not enough eligible legs across different games after injury exclusions.</p></div>${ringHtml()}</div>`;
+ const pctv=Math.round(best.c.modelP*100);
+ return `<div class="glance" aria-label="Best paper card at a glance"><div class="gmain">
+ <div class="pickkind">👁️ Best card · Best ${best.n}-leg · PAPER ONLY${explainBtn("paper")}</div>
+ <div class="gnum" data-count="${pctv}" data-count-key="glance" data-suffix="%">0%</div>
+ <div class="muted">combined adjusted chance${explainBtn("chance")} · loses ~${((1-best.c.modelP)*10).toFixed(1)} of 10 · fair ${fmt(best.c.fair)}${explainBtn("fair")}</div>
+ <div class="glegs">${best.c.legs.map(l=>esc(l10LineLabel(l))).join("<br>")}</div>
+ <button class="chipbtn" onclick="shareBestCanvas()">Share card image</button></div>${ringHtml()}</div>`;
+}
+let BESTBAR_KEY="";
+function updateBestBar(){
+ const el=document.getElementById("bestBar");if(!el)return;
+ if(new URLSearchParams(location.search).get("widget")==="1"){el.className="";el.innerHTML="";return}
+ const best=bestCardData();
+ if(!best){
+  const k=OUR.running?"loading":"none";
+  if(BESTBAR_KEY!==k){BESTBAR_KEY=k;
+   el.className=OUR.running?"show":"";
+   el.innerHTML=OUR.running?`<span class="bbmain"><span class="bbtop">👁️ BEST CARD · PAPER ONLY</span><span class="bblegs">Generating ESPN lines…</span></span>`:"";}
+  return;
+ }
+ const pctv=Math.round(best.c.modelP*100);
+ const legs=best.c.legs.map(l=>l10LineLabel(l)).join(" + ");
+ const k=best.n+"|"+pctv+"|"+legs;
+ if(BESTBAR_KEY===k)return;
+ BESTBAR_KEY=k;el.className="show";
+ el.innerHTML=`<span class="bbmain"><span class="bbtop">👁️ BEST ${best.n}-LEG · PAPER ONLY · TAP FOR PICKS</span><span class="bblegs">${esc(legs)}</span></span><span class="bbpct" data-count="${pctv}" data-count-key="bestbar" data-suffix="%">0%</span>`;
+}
+let TICKER_KEY="";
+function updateTicker(){
+ const el=document.getElementById("ticker");if(!el)return;
+ const games=(OUR.games||[]).slice().sort((a,b)=>new Date(a.commence)-new Date(b.commence));
+ const key=games.map(g=>[g.id,g.state,g.awayScore,g.homeScore,g.commence].join(":")).join("|");
+ if(key===TICKER_KEY)return;
+ TICKER_KEY=key;
+ if(!games.length){el.innerHTML=`<div class="ticktrack"><span class="ticklabel">ESPN SLATE</span><span>No upcoming ESPN games loaded yet — nothing guessed.</span></div>`;return}
+ const anyScore=games.some(g=>g.awayScore!=null&&g.homeScore!=null&&(g.state==="in"||g.state==="post"));
+ const items=games.map(g=>{
+  const lg=String(g.sport||"").includes("nfl")?"NFL":"NBA";
+  const away=g.awayAbbr||g.away,home=g.homeAbbr||g.home;
+  const when=g.commence?new Date(g.commence).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit",hour12:true}):"time unavailable";
+  const mid=(g.awayScore!=null&&g.homeScore!=null&&(g.state==="in"||g.state==="post"))
+   ?`${esc(away)} ${g.awayScore} – ${g.homeScore} ${esc(home)}`
+   :`${esc(away)} @ ${esc(home)}`;
+  const tail=g.state==="in"?"LIVE"+(g.statusDetail?" · "+esc(g.statusDetail):""):esc(when);
+  return `<span>${lg} · ${mid} · ${tail}</span>`;
+ }).join("");
+ const track=`<span class="ticklabel">${anyScore?"ESPN SCORES":"ESPN SLATE"}</span>`+items;
+ el.innerHTML=`<div class="ticktrack"><span class="tickgroup">${track}</span><span class="tickgroup" aria-hidden="true">${track}</span></div>`;
+}
+const ANIM_LAST={};
+function animateNumbers(){
+ const reduced=UI.motion==="reduce"||(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+ const els=[...document.querySelectorAll("[data-count]")];
+ document.querySelectorAll(".pickchance .num").forEach((el,i)=>{
+  const m=String(el.textContent).match(/(\d+(?:\.\d+)?)%/);
+  if(m&&!el.dataset.count){el.dataset.count=m[1];el.dataset.countKey="card"+i;el.dataset.suffix="%"}
+  if(m)els.push(el);
+ });
+ for(const el of els){
+  const target=parseFloat(el.dataset.count);if(!isFinite(target))continue;
+  const key=el.dataset.countKey||el.dataset.count,suffix=el.dataset.suffix||"";
+  const from=ANIM_LAST[key];
+  ANIM_LAST[key]=target;
+  if(reduced||from===target){el.textContent=Math.round(target)+suffix;continue}
+  const start=performance.now(),begin=from==null?0:from,dur=650;
+  const step=now=>{
+   const t=Math.min(1,(now-start)/dur),e=1-Math.pow(1-t,3);
+   el.textContent=Math.round(begin+(target-begin)*e)+suffix;
+   if(t<1&&el.isConnected)requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+ }
+}
+function attachSparks(){
+ document.querySelectorAll("svg.spark[data-vals]").forEach(svg=>{
+  if(svg.dataset.crosshair)return;
+  svg.dataset.crosshair="1";
+  let vals=[],labels=[];
+  try{vals=JSON.parse(svg.dataset.vals||"[]");labels=JSON.parse(svg.dataset.labels||"[]")}catch(e){return}
+  const line=svg.querySelector(".sparkx"),dot=svg.querySelector(".sparkdot");
+  const read=svg.parentElement?svg.parentElement.querySelector(".sparkread"):null;
+  const vb=svg.viewBox.baseVal,w=vb.width||76,h=vb.height||26;
+  const min=Math.min(...vals),max=Math.max(...vals),range=(max-min)||1;
+  const show=i=>{
+   i=Math.max(0,Math.min(vals.length-1,i));
+   const x=4+i/(vals.length-1)*(w-8),y=h-5-((vals[i]-min)/range)*(h-10);
+   if(line){line.setAttribute("x1",x);line.setAttribute("x2",x);line.setAttribute("opacity",".8")}
+   if(dot){dot.setAttribute("cx",x);dot.setAttribute("cy",y);dot.setAttribute("opacity","1")}
+   if(read){
+    const v=svg.dataset.fmt==="money"?money(vals[i]):String(vals[i]);
+    read.textContent=(labels[i]?labels[i]+" · ":"")+"▲ "+v;
+   }
+  };
+  const fromEvent=e=>{
+   const r=svg.getBoundingClientRect();if(!r.width)return;
+   const ratio=(e.clientX-r.left)/r.width;
+   show(Math.round(ratio*(vals.length-1)));
+  };
+  svg.addEventListener("pointerdown",fromEvent);
+  svg.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"||e.buttons)fromEvent(e)});
+  svg.addEventListener("keydown",e=>{
+   const cur=+(svg.dataset.idx||vals.length-1);
+   if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+    e.preventDefault();
+    const next=Math.max(0,Math.min(vals.length-1,cur+(e.key==="ArrowRight"?1:-1)));
+    svg.dataset.idx=next;show(next);
+   }
+  });
+ });
+}
+function equityData(){
+ const graded=pickLedger().filter(c=>c.status!=="pending")
+  .slice().sort((a,b)=>(a.gradedAt||a.createdAt||0)-(b.gradedAt||b.createdAt||0));
+ let net=0;const vals=[0],labels=["Start"];
+ for(const c of graded){
+  const pp=paperForCard(c);if(pp.net_pl==null)continue;
+  net=+(net+pp.net_pl).toFixed(4);vals.push(net);
+  labels.push(recordResult(c)+" "+c.title);
+ }
+ return{vals,labels,net,graded:vals.length-1};
+}
+function equityHtml(){
+ const e=equityData();
+ if(e.graded<1)return `<p class="muted">$1 paper equity${explainBtn("equity")}: no graded cards yet — the line starts after the first HIT/MISS/PUSH. Nothing is backfilled.</p>`;
+ return `<p class="muted">$1 paper equity (cumulative net at fair odds, oldest → newest)${explainBtn("equity")}:<br>${uiSpark(e.vals,"$1 paper equity trend",{chronological:true,labels:e.labels,fmt:"money",w:320,h:72,big:true,zero:true})} <b class="${e.net>=0?"pos":"neg"}">${money(e.net)}</b> over ${e.graded} graded card${e.graded===1?"":"s"} · touch the line to read each card</p>`;
+}
+// Share-card canvas (paper card / record image; text fallback kept).
+function canvasWrap(ctx,text,maxWidth){
+ const words=String(text).split(/\s+/),lines=[];let line="";
+ for(const word of words){
+  const test=line?line+" "+word:word;
+  if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word}else line=test;
+ }
+ if(line)lines.push(line);
+ return lines;
+}
+function drawShareCanvas(o){
+ const cv=document.createElement("canvas");cv.width=1080;cv.height=1350;
+ const x=cv.getContext("2d");
+ const grad=x.createLinearGradient(0,0,0,1350);
+ grad.addColorStop(0,"#331845");grad.addColorStop(.55,"#1d0b28");grad.addColorStop(1,"#120716");
+ x.fillStyle=grad;x.fillRect(0,0,1080,1350);
+ x.strokeStyle="#d4af37";x.lineWidth=6;x.strokeRect(36,36,1008,1278);
+ x.strokeStyle="rgba(212,175,55,.4)";x.lineWidth=2;x.strokeRect(58,58,964,1234);
+ // all-seeing eye, drawn (no external art)
+ x.save();x.translate(540,215);
+ x.beginPath();x.moveTo(-190,0);x.quadraticCurveTo(0,-150,190,0);x.quadraticCurveTo(0,150,-190,0);x.closePath();
+ x.fillStyle="#f4ead2";x.fill();x.strokeStyle="#d4af37";x.lineWidth=8;x.stroke();
+ const iris=x.createRadialGradient(0,-12,8,0,0,78);
+ iris.addColorStop(0,"#fff3c4");iris.addColorStop(.55,"#e7bd4f");iris.addColorStop(1,"#6d520e");
+ x.beginPath();x.arc(0,0,72,0,Math.PI*2);x.fillStyle=iris;x.fill();
+ x.beginPath();x.arc(0,0,30,0,Math.PI*2);x.fillStyle="#120716";x.fill();
+ x.beginPath();x.arc(20,-22,11,0,Math.PI*2);x.fillStyle="#fff8dc";x.fill();
+ x.restore();
+ x.textAlign="center";x.fillStyle="#cdb8d8";
+ x.font="700 34px Georgia,serif";x.fillText("T H E   E Y E   W A T C H E S   T H E   P R I C E",540,405);
+ x.fillStyle="#f3d27a";x.font="800 84px Georgia,serif";x.fillText("THE ORACLE",540,492);
+ x.fillStyle="#fff8e7";x.font="700 44px -apple-system,system-ui,sans-serif";
+ let y=575;
+ for(const line of canvasWrap(x,o.title,900).slice(0,2)){x.fillText(line,540,y);y+=54}
+ x.fillStyle="#ffffff";x.font="900 190px -apple-system,system-ui,sans-serif";
+ x.fillText(o.big,540,y+165);y+=225;
+ x.fillStyle="#f3d27a";x.font="700 38px -apple-system,system-ui,sans-serif";
+ x.fillText(o.sub||"",540,y);y+=62;
+ x.fillStyle="#fff8e7";x.font="500 40px -apple-system,system-ui,sans-serif";x.textAlign="left";
+ for(const leg of(o.legs||[]).slice(0,6)){
+  for(const line of canvasWrap(x,"•  "+leg,880).slice(0,2)){x.fillText(line,110,y);y+=50}
+  y+=8;if(y>1120)break;
+ }
+ x.textAlign="center";x.fillStyle="#f3d27a";x.font="800 36px -apple-system,system-ui,sans-serif";
+ x.fillText("PAPER ONLY · ESPN LINES · NEVER GUARANTEED",540,1195);
+ x.fillStyle="#cdb8d8";x.font="italic 34px Georgia,serif";
+ x.fillText("It sees the price before the game speaks.",540,1252);
+ return cv;
+}
+async function shareCanvas(cv,text,filename){
+ const blob=await new Promise(r=>cv.toBlob(r,"image/png"));
+ if(!blob)throw new Error("canvas unavailable");
+ const file=new File([blob],filename,{type:"image/png"});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){
+  await navigator.share({title:"The Oracle",text,files:[file]});return"shared";
+ }
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);a.download=filename;
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ try{await navigator.clipboard.writeText(text)}catch(e){}
+ return"downloaded";
+}
+async function shareBestCanvas(){
+ const best=bestCardData();if(!best)return;
+ const legs=best.c.legs.map(l=>l10LineLabel(l));
+ const text=`👁️ The Oracle — Best ${best.n}-leg · ${Math.round(best.c.modelP*100)}% combined adjusted chance · fair ${fmt(best.c.fair)}\n`+legs.join(" + ")+`\nESPN-generated lines, paper only, never guaranteed.`;
+ try{await shareCanvas(drawShareCanvas({title:`Best ${best.n}-leg paper card`,big:Math.round(best.c.modelP*100)+"%",sub:`combined adjusted chance · fair ${fmt(best.c.fair)}`,legs}),text,"oracle-best-card.png")}
+ catch(e){try{await navigator.clipboard.writeText(text);alert("Card copied — paste it anywhere.")}catch(_){}}
+ uiHistory("share","👁️ Shared best-card image");
+}
+async function shareRecordCanvas(){
+ const s=recordSummary(pickLedger()),b=s.paper_book,e=equityData();
+ const text=recordCopyText();
+ try{await shareCanvas(drawShareCanvas({title:"Paper record (device-local, secondary)",big:`${s.hits}–${s.misses}`,
+  sub:`HIT – MISS${s.pushes?" – "+s.pushes+" PUSH":""} · ${s.pending} pending`,
+  legs:[`$1 paper book net ${money(b.net_pl)} on ${money(b.graded_staked)} graded stakes`,
+        `Equity line: ${money(e.net)} over ${e.graded} graded cards`,
+        "Losses included · nothing backfilled"]}),text,"oracle-record.png")}
+ catch(err){try{await navigator.clipboard.writeText(text);alert("Record summary copied.")}catch(_){}}
+ uiHistory("share","👁️ Shared record image");
+}
 
 function boardHtml(){return ourLinesHtml()}
 
@@ -794,7 +1129,7 @@ function l10LineLabel(r){
 // ---- ESPN Lines: generated props (free, no key, NOT book lines) ----
 // Lines are generated from each player/team's last 10 ESPN games: line sits at
 // the median (rounded to a .5), fair odds come from the shrunk last-10 hit rate.
-// There is NO book price here — never present these as FanDuel/DraftKings lines.
+// There is NO book price here — never present these as book lines.
 const OUR={status:"ESPN lines auto-load on open.",results:[],games:[],unavailable:[],running:false,loadedAt:0,attemptedAt:0,failedAt:0,emptyAt:0,lastError:"",league:"all",showAll:false,teamForm:{}};
 const OUR_STATS={
  basketball_nba:[
@@ -837,7 +1172,10 @@ async function ourUpcomingGames(sportKey){
      const a=l.athlete;if(a?.id)(leaders[teamId]=leaders[teamId]||new Set()).add(String(a.id))}};
    collect(comp.leaders,away.team.id);collect(comp.leaders,home.team.id);
    comps.forEach(c=>collect(c.leaders,c.team.id));
+   const sc=c=>{const n=parseFloat(c.score);return isFinite(n)?n:null};
    games.push({id:ev.id,sport:sportKey,commence:ev.date,state,
+    statusDetail:comp.status?.type?.shortDetail||comp.status?.type?.detail||"",
+    awayScore:sc(away),homeScore:sc(home),
     venue:comp.venue?.fullName||"",indoor:comp.venue?.indoor??null,
     city:comp.venue?.address?.city||"",venueState:comp.venue?.address?.state||"",
     away:away.team.displayName,home:home.team.displayName,
@@ -982,7 +1320,7 @@ function streakSplitText(r){
 function ourRow(r){
  const inj=injLegAssessment(r),key=uiLineKey(r),fav=uiIsFav(r.name);
  const inCmp=uiCompareList().some(x=>x.key===key);
- const dots=r.marks.map(m=>`<span title="${esc(String(m.date).slice(0,10))} vs ${esc(m.opp)}: ${m.value}" style="color:${m.hit?"#9ed6a3":"#ff9da8"}">●</span>`).join(" ");
+ const dots=`<span role="img" aria-label="${r.hits} of ${r.n} hit">`+r.marks.map(m=>`<span title="${esc(String(m.date).slice(0,10))} vs ${esc(m.opp)}: ${m.value} — ${m.hit?"HIT":"MISS"}" style="color:${m.hit?"#9ed6a3":"#ff9da8"}">${UI.shapes===false?"●":m.hit?"●":"■"}</span>`).join(" ")+`</span> <span class="muted">(● hit · ■ miss)</span>`;
  return `<div class="leg"><div class="row"><b>${esc(l10LineLabel(r))}</b><span>
  <button class="starbtn" aria-pressed="${fav}" aria-label="${fav?"Unfavorite":"Favorite"} ${esc(r.name)}" onclick="uiToggleFav('${esc(r.name).replace(/'/g,"\\'")}')">${fav?"★":"☆"}</button>
  <button class="cmpbtn" aria-pressed="${inCmp}" aria-label="${inCmp?"Remove from":"Add to"} compare: ${esc(l10LineLabel(r))}" onclick="uiToggleCompare('${esc(key).replace(/'/g,"\\'")}')">⚖ ${inCmp?"Added":"Compare"}</button>
@@ -1031,6 +1369,7 @@ function ourLinesHtml(){
  </div>
  ${uiCompareHtml()}
  ${list.length?`<section class="card"><h3>ESPN lines (${Math.min(list.length,80)} of ${list.length} shown${list.length!==OUR.results.length?" · filtered from "+OUR.results.length:""})</h3>${list.slice(0,80).map(ourRow).join("")}</section>`
+  :OUR.running&&!OUR.results.length?skeletonHtml("Generating ESPN lines…")
   :`<section class="card"><p class="muted">${OUR.running?"Generating from ESPN…":OUR.results.length?"No lines match this search/filter — clear the search or widen the filters.":"No ESPN lines yet — tap Refresh. If ESPN is unreachable this stays honestly empty."}</p></section>`}
  ${OUR.unavailable.length?`<section class="card"><h3>Unavailable — not guessed (${OUR.unavailable.length})</h3>
  <p class="muted">${[...new Set(OUR.unavailable.map(u=>u.reason))].map(r=>`${esc(r)}: ${OUR.unavailable.filter(u=>u.reason===r).length}`).join("<br>")}</p></section>`:""}`;
@@ -1067,7 +1406,7 @@ function ourCardHtml(c,n,tags){
  <div class="picktitle">Best ${n}-leg on this board</div>
  <div class="muted">${c.players} player · ${c.teams} team · one leg per game · ${esc(pickTiming(save.commence))}</div>
  ${pickStampHtml(save.sig)}
- <div class="pickchance"><span class="num">${Math.round(c.modelP*100)}%</span><span class="lbl">combined adjusted chance<br>loses ~${((1-c.modelP)*10).toFixed(1)} of 10</span></div>
+ <div class="pickchance"><span class="num">${Math.round(c.modelP*100)}%</span><span class="lbl">combined adjusted chance${explainBtn("chance")}<br>loses ~${((1-c.modelP)*10).toFixed(1)} of 10</span></div>
  ${pickRiskHtml(c.modelP)}
  <div class="pricechips"><div class="pricechip best"><b>${fmt(c.fair)}</b><span>Fair odds · ESPN lines</span></div><div class="pricechip"><b>${pickDecimal(c.fair).toFixed(2)}x</b><span>Paper payout at fair</span></div></div>
  <div class="pickmeta"><div><b>${fmt(pickMaxOdds(c.modelP))}</b><span>Most worth paying</span></div>
@@ -1079,8 +1418,8 @@ function ourCardHtml(c,n,tags){
 }
 function ourParlaysHtml(){
  const head=`<section class="card"><h2>👁️ Picks — Best on this board</h2><div class="boardstrip"><span>Best 3</span><span>Best 4</span><span>Best 5</span><span>Best 2</span></div><p class="muted">${boardFreshHtml()}<br>${newsFreshHtml()}</p>`;
- if(!OUR.results.length)return head+`
- <p class="muted">${OUR.running?"Generating ESPN lines…":"ESPN lines auto-load on open — no API key needed."} ${esc(OUR.status)}</p>
+ if(!OUR.results.length)return head+glanceHtml()+`
+ <p class="muted">${OUR.running?"Generating ESPN lines…":"ESPN lines auto-load on open."} ${esc(OUR.status)}</p>
  <p class="muted">${esc(injStatusText())}</p>
  <p><button class="act" onclick="loadOurLines()"${OUR.running?" disabled":""}>${OUR.running?"Generating…":"Generate ESPN lines"}</button></p></section>`;
  const {pool,excluded}=ourPool();
@@ -1095,7 +1434,7 @@ function ourParlaysHtml(){
  const singles=safestLeg&&valueLeg&&pickSig("our",[safestLeg])===pickSig("our",[valueLeg])
   ?pickSingleHtml(safestLeg,["SAFEST","VALUE"],"our")
   :(safestLeg?pickSingleHtml(safestLeg,["SAFEST"],"our"):"")+(valueLeg?pickSingleHtml(valueLeg,["VALUE"],"our"):"");
- return head+`
+ return head+glanceHtml()+`
  <p class="muted"><b>Best 3/4/5/2 parlays from ESPN lines</b> — player + team legs mixed when available, one leg per game, ranked by combined adjusted chance (last-10 history + injury/news + 🧠 context: matchup, pace proxy, rest, home/away, form, volatility, capped so nothing double-counts). SAFEST = highest chance · VALUE = biggest context/injury-adjusted lift over the raw last-10 rate · LONG SHOT = 5-leg. Pool: ${pool.length} eligible legs · ${OUR.results.length} ESPN lines · ${OUR.games.length} games. Paper only — best odds on this board, never guaranteed money.</p>
  <p class="muted">${esc(injStatusText())}</p>
  <p class="muted">${esc(WX.status)}</p>
@@ -1722,7 +2061,7 @@ function pickSingleHtml(l,tags,source){
  <div class="picktitle">${esc(l10LineLabel(l))}</div>
  <div class="muted">${esc(l.game)} · ${esc(pickTiming(l.commence))}</div>
  ${pickStampHtml(save.sig)}
- <div class="pickchance"><span class="num">${Math.round(l.adj*100)}%</span><span class="lbl">adjusted chance it hits<br>loses ~${((1-l.adj)*10).toFixed(1)} of 10 · ${l.hits}/${l.n} last ${l.n}${l.penalty?` · incl. −${Math.round(l.penalty*100)} pts injury/news`:""}</span></div>
+ <div class="pickchance"><span class="num">${Math.round(l.adj*100)}%</span><span class="lbl">adjusted chance it hits${explainBtn("chance")}<br>loses ~${((1-l.adj)*10).toFixed(1)} of 10 · ${l.hits}/${l.n} last ${l.n}${l.penalty?` · incl. −${Math.round(l.penalty*100)} pts injury/news`:""}</span></div>
  ${pickRiskHtml(l.adj)}
  <div class="pricechips"><div class="pricechip best"><b>${fmt(l.fair)}</b><span>Fair odds · ESPN line</span></div><div class="pricechip"><b>${pickDecimal(l.fair).toFixed(2)}x</b><span>Paper payout at fair</span></div></div>
  <div class="pickmeta">
@@ -1803,14 +2142,22 @@ const SHARE_CARDS={};
 function shareRegister(save,chance){SHARE_CARDS[save.sig]={save,chance}}
 async function shareCard(sig){
  const c=SHARE_CARDS[sig];if(!c)return;
+ const legs=c.save.legs.map(l=>l10LineLabel(l));
  const text=`👁️ The Oracle — ${c.save.title} · ${Math.round(c.chance*100)}% adjusted chance · fair ${fmt(c.save.price)}\n`+
-  c.save.legs.map(l=>l10LineLabel(l)).join(" + ")+
+  legs.join(" + ")+
   `\nESPN-generated lines, paper only, never guaranteed. It sees the price before the game speaks.`;
- try{if(navigator.share)await navigator.share({title:"The Oracle",text});
- else{await navigator.clipboard.writeText(text);alert("Card copied — paste it anywhere.")}}
- catch(e){}
+ try{
+  await shareCanvas(drawShareCanvas({title:c.save.title+" · paper card",
+   big:Math.round(c.chance*100)+"%",
+   sub:`adjusted chance · fair ${fmt(c.save.price)}`,legs}),text,"oracle-paper-card.png");
+  uiHistory("share","👁️ Shared paper-card image");
+ }catch(e){
+  try{if(navigator.share)await navigator.share({title:"The Oracle",text});
+  else{await navigator.clipboard.writeText(text);alert("Card copied — paste it anywhere.")}}
+  catch(_){}
+ }
 }
-function shareBtn(sig){return `<p><button class="act" onclick="shareCard('${esc(sig)}')">Share this card</button></p>`}
+function shareBtn(sig){return `<p><button class="act" onclick="shareCard('${esc(sig)}')">Share card image</button></p>`}
 function widgetHtml(){
  const {pool}=ourPool();const best=ourBest(3,pool);
  return `<section class="card"><h3>📱 Widget preview</h3>
@@ -2069,7 +2416,7 @@ function render(){
    :`<section class="card"><h3>👁️ The Oracle</h3><p class="muted">Loading ESPN lines…</p></section>`;
   return;
  }
- document.getElementById("tabs").innerHTML=TABS.map(t=>`<button role="tab" class="${t===tab?"on":""}" aria-selected="${t===tab}" aria-current="${t===tab?"page":"false"}" onclick="openTab('${t}')">${TAB_LABEL[t]||t}</button>`).join("");
+ document.getElementById("tabs").innerHTML=TABS.map(t=>`<button role="tab" class="${t===tab?"on":""}" aria-selected="${t===tab}" aria-current="${t===tab?"page":"false"}" aria-label="${TAB_LABEL[t]||t}" onclick="openTab('${t}')"><span class="tabicon" aria-hidden="true">${TAB_ICON[t]||"●"}</span><span class="tablabel">${TAB_LABEL[t]||t}</span></button>`).join("");
  const el=document.getElementById("app");
  if(tab==="Real Props")el.innerHTML=boardHtml();
  else if(tab==="News")el.innerHTML=newsHtml();
@@ -2077,7 +2424,7 @@ function render(){
  else if(tab==="Parlays")el.innerHTML=picksHtml();
  else if(tab==="Record")el.innerHTML=pickRecordHtml();
  else el.innerHTML=`<section class="card"><h2>Learn</h2>
- <p><b>ESPN lines only.</b> No API key, no book feed. Upcoming NBA/NFL games → rosters → each player/team's last 10 ESPN games. The line sits at the last-10 median (rounded to .5); fair odds come from the shrunk hit rate. These are <b>our generated lines, not FanDuel/DraftKings prices</b> — compare elsewhere if you want a book number; the number at a real book is the one that counts there.</p>
+ <p><b>ESPN lines only.</b> No book feed. Upcoming NBA/NFL games → rosters → each player/team's last 10 ESPN games. The line sits at the last-10 median (rounded to .5); fair odds come from the shrunk hit rate. These are <b>our generated lines, not book prices</b> — compare elsewhere if you want a book number; the number at a real book is the one that counts there.</p>
  <p><b>Best cards:</b> Picks builds Best 3/4/5/2 parlays (player + team mixed, one leg per game) ranked by combined adjusted chance, plus SAFEST (highest chance) and VALUE (biggest context/injury-adjusted lift) singles. Every card shows chance, loses-out-of-10, risk meter, fair odds, paper payout at fair, and most worth paying (fair minus a 1.5-pt safety). Best odds on this board — never guaranteed money.</p>
  <p><b>Injuries + news:</b> Out/Doubtful players are excluded; Questionable/Day-To-Day/Probable and news-risk legs are downgraded; team legs are downgraded by team injury load. A depth-chart/reserve star counts as a reserve (−2 pts).</p>
  <p><b>🧠 Context:</b> matchup, pace proxy (game total vs board median), rest, home/away, form, blowout risk and volatility adjust each leg up to ±4 pts, every factor labeled. Anything not loaded shows unavailable — never guessed. Record checks whether context helps and whether chances calibrate.</p>
@@ -2086,6 +2433,7 @@ function render(){
  <p><b>Freshness:</b> the sticky LIVE bar and the Picks/Board/News/Injuries headers always show when ESPN data last updated, its age, and FRESH / STALE / REFRESHING / PARTIAL. The board auto-refreshes every 30 min and news/injuries every 5 min while open; returning to the tab, reconnecting, or reopening catches up when due, and ↻ buttons refresh now (bypassing cached ESPN responses). A failed refresh never blanks the board — the last good set stays up, labeled STALE, and retries in about a minute.</p>
  <p><b>Share / widget / sync:</b> every card has a Share button. Record has a widget preview (real Home Screen widget needs the App Store app; ?widget=1 is a compact view) plus export/import: JSON and CSV include graded + pending cards, HIT/MISS/PUSH, legs, local 12-hour timestamps and the $1-per-card paper book at fair odds; Copy summary pastes the headline record. Import restores cards/legs by signature and never overwrites a graded card.</p>
  <p><b>Record + alerts:</b> the <b>server settlement record</b> (Oracle Space server paper cards, graded vs ESPN finals) is canonical — Record shows it as the headline, currently unavailable in this GitHub app because no Oracle record feed is published yet, with the blocker stated and no invented numbers. Cards shown before a game also save on this device as a secondary copy and get HIT! / MISS stamps from ESPN results — nothing backfilled, never merged into the server record. Pre-tip alerts (Record, opt-in) fire while the app is open; no push server, so a closed app cannot alert.</p>
+ <p><b>Display:</b> the sticky bar above the bottom tabs always shows the best paper card and its combined chance; Picks opens with a big-number glance and a ring counting down to the next loaded tip-off/kickoff (unavailable is labeled, never guessed). The ticker uses only ESPN games/scores already loaded. Tap any <b>?</b> for plain English, touch a sparkline to read each point, and Share makes a paper-card image. Shapes (● hit / ■ miss, ▲/▼) and text size (Normal/Large/Extra large) live in ⚙️ settings — display only, they move no numbers.</p>
  <p class="muted">Paper-only reference. History is not a prediction: a 10/10 last-10 can still miss tonight.</p></section>${uiSettingsHtml()}`;
  if(ALERT.banner.length)el.innerHTML=alertBannerHtml()+el.innerHTML;
  uiAfterRender();
