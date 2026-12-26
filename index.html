@@ -47,6 +47,52 @@ th{color:var(--gold2);letter-spacing:.06em}
 @keyframes livepulse{0%,100%{opacity:1}50%{opacity:.45}}
 .livebar button{background:transparent;border:1px solid var(--gold);color:var(--gold2);border-radius:999px;padding:3px 10px;font-family:inherit;cursor:pointer}
 @media(max-width:520px){.card{padding:16px 14px}.row{align-items:flex-start}}
+
+/* ===== UI polish 2026-12-25: compact eye header, mobile-first ===== */
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{overflow-x:hidden;padding-bottom:env(safe-area-inset-bottom)}
+header{padding:14px 16px 2px}
+.eye{width:min(132px,38vw);animation:eyeglow 4.5s ease-in-out infinite}
+@keyframes eyeglow{0%,100%{filter:drop-shadow(0 8px 20px rgba(0,0,0,.65)) drop-shadow(0 0 10px rgba(201,162,39,.22))}50%{filter:drop-shadow(0 8px 20px rgba(0,0,0,.65)) drop-shadow(0 0 24px rgba(201,162,39,.5))}}
+h1{font-size:clamp(28px,8vw,42px)}
+.kicker{font-size:10px}
+.sub{margin:4px 0 2px;font-size:15px}
+.banner{padding:8px 12px;margin:10px auto 8px;font-size:13px;line-height:1.45}
+nav{grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:5px;padding:8px 10px calc(8px + env(safe-area-inset-top,0px));box-shadow:0 10px 24px rgba(0,0,0,.45)}
+nav button{min-height:44px;padding:8px 6px;font-size:13px;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s,filter .12s}
+nav button:active{transform:scale(.96)}
+nav button.on{box-shadow:0 0 0 1px #ffe9a3,0 4px 14px rgba(201,162,39,.45)}
+nav button:focus-visible,button.act:focus-visible,.livebar button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.livebar{font-size:12px;padding:7px 12px;border-radius:14px;line-height:1.5}
+.livebar button{min-height:32px;padding:5px 12px;cursor:pointer}
+main{padding:4px 12px 70px}
+.card{padding:16px 15px;margin:12px 0;border-radius:10px;overflow-wrap:anywhere}
+.card h2{margin:2px 0 8px;font-size:21px}
+.card h3{margin:2px 0 6px;font-size:17px}
+.big{font-size:clamp(28px,8vw,36px)}
+.leg{padding:10px 0}
+.leg .row b{font-size:16px}
+.row{flex-wrap:wrap}
+button.act{min-height:48px;font-size:16px;font-family:inherit;cursor:pointer;border-radius:8px;box-shadow:0 6px 16px rgba(201,162,39,.28);-webkit-tap-highlight-color:transparent;transition:transform .12s,filter .12s}
+button.act:active{transform:scale(.985);filter:brightness(1.06)}
+input,select{font-family:inherit;font-size:16px;color:var(--ink);background:#17110c;border:1px solid var(--line);border-radius:8px;min-height:48px;max-width:100%}
+input::placeholder{color:#9b8663}
+input[type=checkbox]{min-height:0;width:22px;height:22px;accent-color:var(--gold);vertical-align:middle}
+table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+.badge{margin:2px 2px 2px 0;line-height:1.4}
+a{color:var(--gold2)}
+.grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+@media(max-width:520px){
+ .eye{width:min(112px,34vw)}
+ header{padding-top:10px}
+ nav{grid-template-columns:repeat(4,1fr)}
+ nav button{font-size:12.5px;padding:7px 4px}
+ .card{padding:14px 13px}
+ .card:before{inset:5px}
+ .banner{width:calc(100% - 24px)}
+ .livebar{width:calc(100% - 20px)}
+}
+@media(prefers-reduced-motion:reduce){.eye,.livedot{animation:none}html{scroll-behavior:auto}nav button,button.act{transition:none}}
 </style></head><body>
 <header>
 <!-- Original all-seeing-eye artwork drawn for this app; no game assets or insignia. -->
@@ -611,7 +657,7 @@ function ourParlaysHtml(){
 // Injured players who appear on loaded Real Props get flagged so parlays can avoid them.
 const NEWS={failed:[],status:"Tap Load — or it loads automatically when you open this tab.",injuries:[],articles:[],loadedAt:0,loading:false,league:"all",query:""};
 const NEWS_LEAGUES=[{key:"nba",label:"NBA",sport:"basketball",league:"nba"},{key:"nfl",label:"NFL",sport:"football",league:"nfl"}];
-function openTab(t){tab=t;render();liveTick(true)}
+function openTab(t){tab=t;render();liveTick(true);const n=document.getElementById("tabs");if(n)window.scrollTo({top:Math.max(0,n.offsetTop-2),behavior:"smooth"})}
 // ---- Live engine: every tab auto-updates while the app is open & visible ----
 // Props (Odds API, quota): 60 min (both leagues), pause at low quota.
 // News/Injuries (ESPN, free): 5 min on ALL tabs. Our Lines (ESPN-generated): auto-load + 30 min.
@@ -915,7 +961,7 @@ function realParlaysHtml(){
 
 function render(){
  LIVE.lastRender=Date.now();updateLiveBar();
- document.getElementById("tabs").innerHTML=TABS.map(t=>`<button class="${t===tab?"on":""}" onclick="openTab('${t}')">${t}</button>`).join("");
+ document.getElementById("tabs").innerHTML=TABS.map(t=>`<button class="${t===tab?"on":""}" aria-pressed="${t===tab}" onclick="openTab('${t}')">${t}</button>`).join("");
  const el=document.getElementById("app");
  if(tab==="Real Props")el.innerHTML=realHtml();
  else if(tab==="Our Lines")el.innerHTML=ourLinesHtml();
