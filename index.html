@@ -92,6 +92,35 @@ a{color:var(--gold2)}
  .banner{width:calc(100% - 24px)}
  .livebar{width:calc(100% - 20px)}
 }
+.pickcard{background:linear-gradient(170deg,rgba(84,62,34,.98),rgba(35,26,18,.99) 52%,rgba(24,17,12,.99));border:1px solid #a8843c;border-radius:14px;padding:16px 15px;margin:12px 0;box-shadow:0 18px 36px rgba(0,0,0,.5),inset 0 1px 0 rgba(240,212,122,.25);position:relative;overflow:hidden}
+.pickcard:before{content:"";position:absolute;inset:6px;border:1px solid rgba(201,162,39,.22);border-radius:10px;pointer-events:none}
+.picktop{display:flex;justify-content:space-between;gap:8px;align-items:center;position:relative}
+.pickkind{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+.picktag{font-size:11px;font-weight:bold;letter-spacing:.14em;padding:4px 10px;border-radius:999px;border:1px solid var(--gold);color:#241806;background:linear-gradient(180deg,var(--gold2),var(--gold));white-space:nowrap}
+.picktag.value{background:linear-gradient(180deg,#b7e4bd,#7fc98a);border-color:#c9f2cf}
+.picktag.long{background:linear-gradient(180deg,#e8a7b0,#c53b4d);color:#fff;border-color:#ffc2ca}
+.picktag.our{background:transparent;color:var(--gold2)}
+.picktitle{font-size:clamp(21px,6vw,28px);line-height:1.15;color:var(--ink);font-variant:small-caps;letter-spacing:.04em;margin:10px 0 2px;position:relative}
+.pickchance{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:8px 0 2px;position:relative}
+.pickchance .num{font-size:clamp(42px,13vw,58px);font-weight:bold;color:var(--gold2);line-height:1;text-shadow:0 4px 14px rgba(0,0,0,.65)}
+.pickchance .lbl{color:var(--parch);font-size:14px;line-height:1.35}
+.riskmeter{display:flex;gap:4px;align-items:center;margin:8px 0;position:relative}
+.riskmeter i{display:block;height:8px;flex:1;border-radius:99px;background:rgba(234,217,176,.16)}
+.riskmeter i.on1{background:#7fc98a}.riskmeter i.on2{background:#c9d66b}.riskmeter i.on3{background:#f0d47a}.riskmeter i.on4{background:#e89a4b}.riskmeter i.on5{background:#c53b4d}
+.risklbl{font-size:11px;letter-spacing:.18em;color:var(--muted);white-space:nowrap}
+.pricechips{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px;margin:10px 0;position:relative}
+.pricechip{border:1px solid rgba(203,178,122,.4);border-radius:9px;padding:8px 6px;text-align:center;background:rgba(16,12,9,.55)}
+.pricechip b{display:block;font-size:17px;color:var(--ink)}
+.pricechip span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pricechip.best{border-color:#ffe9a3;background:linear-gradient(180deg,rgba(240,212,122,.32),rgba(201,162,39,.18));box-shadow:0 0 0 1px rgba(255,233,163,.5)}
+.pricechip.best span{color:var(--gold2);font-weight:bold}
+.pickmeta{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px;margin:10px 0;position:relative}
+.pickmeta div{border-top:1px solid rgba(203,178,122,.3);padding-top:6px}
+.pickmeta b{display:block;color:var(--gold2);font-size:16px}
+.pickmeta span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.stamp{display:inline-block;transform:rotate(-7deg);border:3px solid #7fc98a;color:#b7e4bd;border-radius:8px;padding:2px 14px;font-size:26px;font-weight:bold;letter-spacing:.12em;margin:6px 0;background:rgba(20,60,30,.35)}
+.stamp.miss{border-color:#c53b4d;color:#ffb3bc;background:rgba(94,18,30,.4)}
+.stamp.push{border-color:var(--gold);color:var(--gold2);background:rgba(80,60,10,.35)}
 @media(prefers-reduced-motion:reduce){.eye,.livedot{animation:none}html{scroll-behavior:auto}nav button,button.act{transition:none}}
 </style></head><body>
 <header>
@@ -284,35 +313,40 @@ function l10Candidates(){
    if(isPlayer&&!side)continue;
    if(!isPlayer&&!/^(h2h|spreads|totals|team_totals)$/.test(base))continue;
    const key=[r.sport,r.game,base,name,side,o.point].join("|");
-   const cand={sport:r.sport,game:r.game,commence:r.commence,market:r.market,base,name,side,point:o.point,price:o.price,book:r.book,away:r.away,home:r.home};
+   const cand={sport:r.sport,game:r.game,commence:r.commence,market:r.market,base,name,side,point:o.point,price:o.price,book:r.book,away:r.away,home:r.home,offers:[{book:r.book,price:o.price}]};
    const prev=seen.get(key);
-   if(!prev||o.price>prev.price)seen.set(key,cand); // best price for the identical line
+   if(!prev)seen.set(key,cand);
+   else{ // identical line at another book: keep every offer, best price leads
+    if(!prev.offers.some(x=>x.book===r.book&&x.price===o.price))prev.offers.push({book:r.book,price:o.price});
+    prev.offers.sort((a,b)=>b.price-a.price);
+    if(o.price>prev.price){prev.price=o.price;prev.book=r.book}
+   }
   }}
  // Core (non-alternate) first so the check cap keeps the main lines.
  return [...seen.values()].sort((a,b)=>(a.market.includes("alternate")?1:0)-(b.market.includes("alternate")?1:0));
 }
-async function l10Fetch(url,maxAgeMs){
- const hit=L10_CACHE.get(url);if(hit&&Date.now()-hit.t<(maxAgeMs||6*3600*1000))return hit.d;
+async function l10Fetch(url,maxAgeMs,force){
+ const hit=L10_CACHE.get(url);if(!force&&hit&&Date.now()-hit.t<(maxAgeMs||6*3600*1000))return hit.d;
  try{const saved=JSON.parse(localStorage.getItem("oracleL10:"+url)||"null");
-  if(saved&&Date.now()-saved.t<(maxAgeMs||6*3600*1000)){L10_CACHE.set(url,saved);return saved.d}}catch(e){}
+  if(!force&&saved&&Date.now()-saved.t<(maxAgeMs||6*3600*1000)){L10_CACHE.set(url,saved);return saved.d}}catch(e){}
  const r=await fetch(url);if(!r.ok)throw new Error("ESPN "+r.status);
  const d=await r.json();L10_CACHE.set(url,{t:Date.now(),d});
  try{localStorage.setItem("oracleL10:"+url,JSON.stringify({t:Date.now(),d}))}catch(e){}
  return d}
-async function l10PlayerGames(sportKey,player){
+async function l10PlayerGames(sportKey,player,force){
  const lg=L10_LEAGUE[sportKey];if(!lg)throw new Error("league not supported");
- const s=await l10Fetch(`https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(player)}&limit=5`);
+ const s=await l10Fetch(`https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(player)}&limit=5`,6*3600*1000,force);
  const items=[...(s.results||[]).flatMap(x=>x.contents||[]),...(s.results||[])];
  const norm=x=>String(x||"").toLowerCase().replace(/[^a-z ]/g,"").trim();
  const hit=items.find(it=>norm(it.displayName||it.name)===norm(player)&&String(it.uid||"").includes("~a:"))
    ||items.find(it=>String(it.uid||"").includes("~a:")&&(it.link?.web?.href||it.href||"").includes("/"+lg.league+"/"));
  if(!hit)throw new Error("player not found on ESPN");
  const id=String(hit.uid).match(/~a:(\d+)/)[1];
- return l10PlayerGamesById(sportKey,id);
+ return l10PlayerGamesById(sportKey,id,force);
 }
-async function l10PlayerGamesById(sportKey,id){
+async function l10PlayerGamesById(sportKey,id,force){
  const lg=L10_LEAGUE[sportKey];if(!lg)throw new Error("league not supported");
- const log=await l10Fetch(`https://site.web.api.espn.com/apis/common/v3/sports/${lg.sport}/${lg.league}/athletes/${id}/gamelog`);
+ const log=await l10Fetch(`https://site.web.api.espn.com/apis/common/v3/sports/${lg.sport}/${lg.league}/athletes/${id}/gamelog`,6*3600*1000,force);
  const names=log.names||log.labels||[];
  const events=log.events||{};
  const games=[];
@@ -323,14 +357,14 @@ async function l10PlayerGamesById(sportKey,id){
  }
  return games.filter(g=>g.date).sort((a,b)=>new Date(b.date)-new Date(a.date));
 }
-async function l10TeamGames(sportKey,team){
+async function l10TeamGames(sportKey,team,force){
  const lg=L10_LEAGUE[sportKey];if(!lg)throw new Error("league not supported");
- const list=await l10Fetch(`https://site.api.espn.com/apis/site/v2/sports/${lg.sport}/${lg.league}/teams`);
+ const list=await l10Fetch(`https://site.api.espn.com/apis/site/v2/sports/${lg.sport}/${lg.league}/teams`,6*3600*1000,force);
  const teams=(list.sports?.[0]?.leagues?.[0]?.teams||[]).map(x=>x.team||x);
  const norm=x=>String(x||"").toLowerCase().replace(/[^a-z ]/g,"").trim();
  const t=teams.find(x=>norm(x.displayName)===norm(team));
  if(!t)throw new Error("team not found on ESPN");
- const sched=await l10Fetch(`https://site.api.espn.com/apis/site/v2/sports/${lg.sport}/${lg.league}/teams/${t.id}/schedule`);
+ const sched=await l10Fetch(`https://site.api.espn.com/apis/site/v2/sports/${lg.sport}/${lg.league}/teams/${t.id}/schedule`,6*3600*1000,force);
  const games=[];
  for(const ev of sched.events||[]){
   const comp=ev.competitions?.[0];if(!comp)continue;
@@ -338,7 +372,7 @@ async function l10TeamGames(sportKey,team){
   const opp=comp.competitors?.find(c=>String(c.team?.id)!==String(t.id));
   const my=parseFloat(me?.score?.value??me?.score),op=parseFloat(opp?.score?.value??opp?.score);
   if(!isFinite(my)||!isFinite(op))continue;
-  games.push({date:ev.date,opp:opp?.team?.abbreviation||"",my,oppScore:op,total:my+op,margin:my-op});
+  games.push({date:ev.date,opp:opp?.team?.abbreviation||"",my,oppScore:op,total:my+op,margin:my-op,done:comp.status?.type?.completed===true||comp.status?.type?.state==="post"});
  }
  return games.sort((a,b)=>new Date(b.date)-new Date(a.date));
 }
@@ -624,32 +658,44 @@ function ourPool(){
   .map(l=>[l.game+"|"+l.market+"|"+l.name+"|"+l.point,l])).values()];
  return{pool,excluded:legs.filter(l=>l.excluded)};
 }
-function ourCardHtml(n,pool){
+function ourBest(n,pool){
  const all=combos(pool,n).map(legs=>{
   const modelP=legs.reduce((a,l)=>a*l.adj,1);
   return{legs,modelP,fair:toOdds(Math.min(.99,Math.max(.01,modelP))),
    players:legs.filter(l=>l.kind==="Player").length,teams:legs.filter(l=>l.kind==="Team").length};
  });
  const mixed=all.filter(c=>c.players>=1&&c.teams>=1);
- const c=(mixed.length?mixed:all).sort((a,b)=>b.modelP-a.modelP)[0];
+ return (mixed.length?mixed:all).sort((a,b)=>b.modelP-a.modelP)[0]||null;
+}
+function ourCardHtml(c,n,tags){
  if(!c)return `<section class="card"><h3>Our-lines ${n}-leg</h3><p class="muted">Not enough eligible our-lines legs (need ${n} different games after injury exclusions).</p></section>`;
- return `<section class="card"><div class="row"><h3>Our-lines ${n}-leg · ESPN-generated</h3><span class="badge out">NO BET — no book price</span></div>
- <p class="muted">${c.players} player · ${c.teams} team · one leg per game · OUR LINES only (ESPN last-10 medians, injury-downgraded)</p>
- <div class="big">${fmt(c.fair)} <span class="muted" style="font-size:16px">our fair</span></div>
- <p>Combined adjusted chance ${pct(c.modelP)} · no book price exists for our lines, so there is no edge to claim — compare against Real Props book prices yourself.</p>
- ${c.legs.map(l=>`<div class="leg"><div class="row"><b>${esc(l10LineLabel(l))}</b><span class="badge ok">OUR LINE</span></div>
- <div class="muted">${l.hits}/${l.n} last ${l.n} · adjusted ${pct(l.adj)}${l.penalty?` (incl. −${Math.round(l.penalty*100)} pts injury/news)`:""} · our fair ${fmt(l.fair)} · ${esc(l.game)}</div>
- ${l.flags.length?`<div>${l.flags.map(f=>`<span class="badge ${f.level==="ok"?"ok":"warn"}">${esc(f.label)}</span>`).join(" ")}</div>`:""}</div>`).join("")}</section>`;
+ const save=pickCardSaveObj("our",`Our-lines ${n}-leg`,c.legs,c.modelP,c.fair);pickSave([save]);
+ return `<article class="pickcard"><div class="picktop"><span class="pickkind">👁️ Eye Pick · ${n}-leg parlay · ESPN-generated</span>
+ <span>${tags.map(t=>`<span class="picktag ${t==="LONG SHOT"?"long":t==="OUR LINE"?"our":""}">${t}</span>`).join(" ")}</span></div>
+ <div class="picktitle">Our-lines ${n}-leg</div>
+ <div class="muted">${c.players} player · ${c.teams} team · one leg per game · ${esc(pickTiming(save.commence))}</div>
+ ${pickStampHtml(save.sig)}
+ <div class="pickchance"><span class="num">${Math.round(c.modelP*100)}%</span><span class="lbl">combined adjusted chance<br>loses ~${((1-c.modelP)*10).toFixed(1)} of 10</span></div>
+ ${pickRiskHtml(c.modelP)}
+ <div class="pricechips"><div class="pricechip best"><b>${fmt(c.fair)}</b><span>Our fair · OUR LINES</span></div></div>
+ <div class="pickmeta"><div><b>${fmt(pickMaxOdds(c.modelP))}</b><span>Most worth paying</span></div>
+ <div><b>NO BET</b><span>No book price</span></div></div>
+ ${c.legs.map(l=>pickLegLineHtml(l,true)).join("")}
+ <p class="muted">OUR LINES only (ESPN last-10 medians, injury-downgraded). No book price exists, so no edge is claimed — if a book offers better than “most worth paying”, that is the comparison.</p></article>`;
 }
 function ourParlaysHtml(){
  if(!OUR.results.length)return `<section class="card"><h2>Our-lines cards (ESPN-generated)</h2>
  <p class="muted">${OUR.running?"Generating our lines from ESPN…":"Our lines auto-load from ESPN (free, no key) alongside the Odds API book props."} ${esc(OUR.status)}</p>
  <p><button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Generate our lines (ESPN)"}</button></p></section>`;
  const {pool}=ourPool();
- return `<section class="card"><h2>Our-lines cards (ESPN-generated, alongside book props)</h2>
+ const cards=[2,3,4,5].map(n=>({n,c:ourBest(n,pool)}));
+ const safest=cards.filter(x=>x.c).sort((a,b)=>b.c.modelP-a.c.modelP)[0];
+ const safestLeg=[...pool].sort((a,b)=>b.adj-a.adj)[0];
+ return `<section class="card"><h2>Our-lines Eye Picks (ESPN-generated, alongside book props)</h2>
  <p class="muted">${OUR.results.length} OUR LINES from ESPN last-10 stats across ${OUR.games.length} games — labeled, never book prices, always NO BET (no price to beat). Book-price cards are above.</p>
  <p><button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Refresh our lines (ESPN)"}</button></p></section>
- ${[3,4,5].map(n=>ourCardHtml(n,pool)).join("")}`;
+ ${safestLeg?pickSingleHtml(safestLeg,["SAFEST","OUR LINE"],"our"):""}
+ ${cards.map(({n,c})=>ourCardHtml(c,n,["OUR LINE",...(safest&&n===safest.n?["SAFEST"]:[]),...(n===5?["LONG SHOT"]:[])])).join("")}`;
 }
 
 // ---- News tab: ESPN NBA/NFL injuries + headlines (public feed, no key) ----
@@ -886,6 +932,167 @@ function injLegAssessment(r){
  }
  return{excluded,penalty,flags};
 }
+
+// ---- Eye Picks: pick-card presentation + paper HIT/MISS ledger ----
+// Own style (stone/gold eye), inspired by pick-card layouts generally:
+// big adjusted chance, "loses ~X of 10", risk meter, best price across
+// books, fair price, most worth paying, SAFEST/VALUE tags, timing window,
+// and a HIT/MISS stamp once a saved paper card is graded from ESPN results.
+// Chance = last-10 hit rate shrunk toward 50%, minus injury/news downgrade.
+// It is history + availability, never a guarantee.
+function pickRisk(p){
+ const bars=p>=.70?1:p>=.55?2:p>=.40?3:p>=.25?4:5;
+ const label=["","LOW","GUARDED","MEDIUM","HIGH","VERY HIGH"][bars];
+ return{bars,label};
+}
+function pickRiskHtml(p){
+ const r=pickRisk(p);
+ return `<div class="riskmeter" aria-label="Risk ${r.label}"><span class="risklbl">RISK</span>${[1,2,3,4,5].map(i=>`<i class="${i<=r.bars?"on"+r.bars:""}"></i>`).join("")}<span class="risklbl">${r.label}</span></div>`;
+}
+function pickTiming(commence){
+ if(!commence)return"start time unavailable";
+ const t=new Date(commence),mins=Math.round((t-Date.now())/60000);
+ const when=t.toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"});
+ if(mins<0)return `started ${when} · lines may be stale`;
+ if(mins<20)return `starts in ${mins}m (${when}) · LATE — recheck injuries`;
+ if(mins<=150)return `starts in ${mins}m (${when}) · IN THE 20–150m WINDOW`;
+ return `starts ${when} · EARLY — injuries/lines can still move`;
+}
+function pickMaxOdds(p){return toOdds(Math.min(.98,Math.max(.02,p-.015)))} // 1.5-pt safety under fair
+function pickDecimal(price){return price>0?1+price/100:1+100/Math.abs(price)}
+function pickLeague(l){return (L10_LEAGUE[l.sport]?.label||"")+" · "+(l.kind||(String(l.base||"").startsWith("player_")?"Player":"Team"))}
+function pickOffersHtml(l){
+ const offers=(l.offers&&l.offers.length?l.offers:[{book:l.book,price:l.price}]).slice(0,4);
+ return `<div class="pricechips">${offers.map((o,i)=>`<div class="pricechip${i===0?" best":""}"><b>${fmt(o.price)}</b><span>${i===0?"Best · ":""}${esc(o.book)}</span></div>`).join("")}</div>`;
+}
+function pickFlagsHtml(l){
+ return l.flags&&l.flags.length?`<div>${l.flags.map(f=>`<span class="badge ${f.level==="ok"?"ok":f.level==="out"||f.level==="doubtful"?"out":"warn"}">${esc(f.label)}</span>`).join(" ")}</div>`:"";
+}
+function pickLegLineHtml(l,our){
+ return `<div class="leg"><div class="row"><b>${esc(l10LineLabel(l))}</b><span>${our?'<span class="badge ok">OUR LINE</span>':fmt(l.price)}</span></div>
+ <div class="muted">${l.hits}/${l.n} last ${l.n} · adjusted ${pct(l.adj)}${l.penalty?` (incl. −${Math.round(l.penalty*100)} pts injury/news)`:""} · ${our?"our fair "+fmt(l.fair):esc(l.book)} · ${esc(l.game)}</div>
+ ${pickFlagsHtml(l)}</div>`;
+}
+// Paper ledger: cards are saved on this device the first time they are shown
+// before tip/kickoff (first-seen price kept, never backfilled), then graded
+// HIT/MISS/PUSH from ESPN results. Book and Our-Lines records stay separate.
+let PICK_GRADE_STATUS="",PICK_GRADING=false;
+function pickLedger(){try{return JSON.parse(localStorage.getItem("oraclePickLedger")||"[]")}catch(e){return[]}}
+function pickSig(source,legs){return source+"|"+legs.map(l=>[l.game,l.base,l.name,l.side,l.point].join("|")).join("||")}
+function pickSave(cards){
+ const led=pickLedger();let changed=false;
+ for(const c of cards){
+  if(!c.commence||new Date(c.commence)<=new Date())continue; // only pre-game, no backfill
+  if(led.some(x=>x.sig===c.sig))continue;
+  led.unshift({...c,createdAt:Date.now(),status:"pending",detail:""});changed=true;
+ }
+ if(changed){try{localStorage.setItem("oraclePickLedger",JSON.stringify(led.slice(0,200)))}catch(e){}}
+}
+function pickStampHtml(sig){
+ const c=pickLedger().find(x=>x.sig===sig);
+ if(!c||c.status==="pending")return"";
+ const label=c.status==="hit"?"HIT!":c.status==="miss"?"MISS":"PUSH";
+ return `<div><span class="stamp ${c.status==="hit"?"":c.status}">${label}</span></div>`;
+}
+function pickCardSaveObj(source,title,legs,chance,price){
+ return{sig:pickSig(source,legs),source,title,chance,price,
+  commence:legs.map(l=>l.commence).filter(Boolean).sort()[0]||null,
+  legs:legs.map(l=>({sport:l.sport,game:l.game,commence:l.commence,base:l.base,name:l.name,side:l.side,
+   point:l.point,price:l.price,book:l.book,away:l.away,home:l.home,statLabel:l.statLabel}))};
+}
+function pickLegResult(l,value){
+ if(value==null||!isFinite(value))return null;
+ if(l.base==="h2h")return value>0?"hit":"miss";
+ if(l.base==="spreads")return value+l.point>0?"hit":value+l.point===0?"push":"miss";
+ if(/^(yes|no)$/i.test(l.side||"")){const yes=value>=1;return (String(l.side).toLowerCase()==="yes")===yes?"hit":"miss"}
+ if(value===l.point)return"push";
+ return (String(l.side).toLowerCase()==="over"?value>l.point:value<l.point)?"hit":"miss";
+}
+async function pickGradeLeg(l){
+ const target=new Date(l.commence).getTime();
+ const near=games=>games.map(g=>({g,d:Math.abs(new Date(g.date)-target)}))
+  .filter(x=>x.d<36*3600*1000).sort((a,b)=>a.d-b.d)[0]?.g;
+ if(String(l.base||"").startsWith("player_")){
+  const def=L10_STATS[l.base];if(!def)return null;
+  const games=await l10PlayerGames(l.sport,l.name,true);
+  const g=near(games);if(!g)return null;
+  return pickLegResult(l,l10StatValue(def,g));
+ }
+ const teamName=l.base==="totals"?(l.away||l.name):l.name;
+ const games=await l10TeamGames(l.sport,teamName,true);
+ const g=near(games);if(!g||!g.done)return null;
+ const value=l.base==="totals"?g.total:(l.base==="h2h"||l.base==="spreads")?g.margin:g.my;
+ return pickLegResult(l,value);
+}
+async function gradePickCards(){
+ if(PICK_GRADING)return;PICK_GRADING=true;
+ const led=pickLedger();let graded=0,waiting=0;
+ PICK_GRADE_STATUS="Grading finished paper cards from ESPN results…";render();
+ for(const c of led){
+  if(c.status!=="pending")continue;
+  const waitMs=(String(c.legs[0]?.sport||"").includes("nfl")?4:3)*3600*1000;
+  if(!c.commence||Date.now()<new Date(c.commence).getTime()+waitMs){waiting++;continue}
+  try{
+   const results=[];
+   for(const l of c.legs)results.push(await pickGradeLeg(l));
+   if(results.some(r=>!r)){waiting++;continue}
+   c.status=results.includes("miss")?"miss":results.includes("push")?"push":"hit";
+   c.detail=results.join(" · ");c.gradedAt=Date.now();graded++;
+  }catch(e){waiting++}
+ }
+ try{localStorage.setItem("oraclePickLedger",JSON.stringify(led))}catch(e){}
+ PICK_GRADING=false;parlayCache={key:"",html:""};
+ PICK_GRADE_STATUS=`Graded ${graded} card(s) from ESPN results · ${waiting} still pending/unavailable (never guessed).`;
+ render();
+}
+function pickRecordHtml(){
+ const led=pickLedger();
+ const rec=src=>{const g=led.filter(c=>c.source===src&&c.status!=="pending");
+  return{w:g.filter(c=>c.status==="hit").length,l:g.filter(c=>c.status==="miss").length,p:g.filter(c=>c.status==="push").length}};
+ const b=rec("book"),o=rec("our");
+ const row=c=>`<div class="leg"><div class="row"><b>${esc(c.title)}</b><span class="badge ${c.source==="our"?"ok":""}">${c.source==="our"?"OUR LINES":"BOOK"}</span></div>
+ ${pickStampHtml(c.sig)}
+ <div class="muted">Called ${new Date(c.createdAt).toLocaleString()} · chance ${pct(c.chance)} · price ${fmt(c.price)} · ${esc(pickTiming(c.commence))}${c.detail?" · legs: "+esc(c.detail):""}<br>${c.legs.map(l=>esc(l10LineLabel(l))).join(" + ")}</div></div>`;
+ return `<section class="card"><h2>Public record — paper Eye Picks</h2>
+ <div class="grid"><div><div class="big">${b.w}–${b.l}${b.p?"–"+b.p:""}</div><p class="muted">Book-price cards (HIT–MISS${b.p?"–PUSH":""})</p></div>
+ <div><div class="big">${o.w}–${o.l}${o.p?"–"+o.p:""}</div><p class="muted">Our-Lines cards, kept separate</p></div></div>
+ <p class="muted">Cards save on this device the first time they are shown before the game starts (first-seen price kept). Nothing is backfilled. After games finish, grading reads ESPN results and stamps HIT! / MISS / PUSH. A card whose result cannot be found stays pending — never guessed.</p>
+ <p><button class="act" onclick="gradePickCards()">${PICK_GRADING?"Grading…":"Grade finished cards (ESPN)"}</button></p>
+ <p class="muted">${esc(PICK_GRADE_STATUS)}</p></section>
+ ${led.length?`<section class="card"><h3>Saved paper cards (${Math.min(led.length,30)} of ${led.length}, newest first)</h3>${led.slice(0,30).map(row).join("")}</section>`
+ :`<section class="card"><p class="muted">No paper cards saved yet — open Parlays before a game and the Eye Picks shown there start the record.</p></section>`}`;
+}
+function pickSingleHtml(l,tags,source){
+ const our=source==="our";
+ const edge=our?null:(l.adj-implied(l.price))*100;
+ const leagueFailed=!our&&(NEWS.failed||[]).some(f=>f.startsWith(L10_LEAGUE[l.sport]?.label||"§"));
+ const pass=!our&&injChecked()&&!leagueFailed&&edge>=1.5;
+ const save=pickCardSaveObj(source,l10LineLabel(l),[l],l.adj,our?l.fair:l.price);
+ pickSave([save]);
+ return `<article class="pickcard"><div class="picktop"><span class="pickkind">👁️ Eye Pick · ${esc(pickLeague(l))}</span>
+ <span>${tags.map(t=>`<span class="picktag ${t==="VALUE"?"value":t==="LONG SHOT"?"long":t==="OUR LINE"?"our":""}">${t}</span>`).join(" ")}</span></div>
+ <div class="picktitle">${esc(l10LineLabel(l))}</div>
+ <div class="muted">${esc(l.game)} · ${esc(pickTiming(l.commence))}</div>
+ ${pickStampHtml(save.sig)}
+ <div class="pickchance"><span class="num">${Math.round(l.adj*100)}%</span><span class="lbl">adjusted chance it hits<br>loses ~${((1-l.adj)*10).toFixed(1)} of 10 · ${l.hits}/${l.n} last ${l.n}${l.penalty?` · incl. −${Math.round(l.penalty*100)} pts injury/news`:""}</span></div>
+ ${pickRiskHtml(l.adj)}
+ ${our?`<div class="pricechips"><div class="pricechip best"><b>${fmt(l.fair)}</b><span>Our fair · OUR LINE</span></div></div>`
+      :pickOffersHtml(l)}
+ <div class="pickmeta">
+  <div><b>${fmt(toOdds(l.adj))}</b><span>Fair price</span></div>
+  <div><b>${fmt(pickMaxOdds(l.adj))}</b><span>Most worth paying</span></div>
+  ${our?`<div><b>NO BET</b><span>No book price</span></div>`
+       :`<div><b class="${edge>=0?"pos":"neg"}">${edge>=0?"+":""}${edge.toFixed(1)} pts</b><span>Edge vs best price</span></div>
+         <div><b>${pass?"PAPER ONLY":"NO BET"}</b><span>${pass?"Passes gates":"Fails a gate"}</span></div>`}
+ </div>
+ ${pickFlagsHtml(l)}
+ <p class="muted">${our?"OUR LINE from ESPN last-10 stats — compare with book prices in Real Props; no edge is claimed without a book price."
+  :pass?"Best price beats fair by enough with injuries checked. Paper/reference only — not a wager."
+  :!injChecked()?"NO BET — injury check has not completed; availability is not guessed."
+  :leagueFailed?"NO BET — ESPN injury feed failed for this league; recheck in News."
+  :"NO BET — best price does not beat fair by 1.5+ pts after injury downgrades. Right leg, wrong price."}</p></article>`;
+}
+
 // ---- Real parlays: Last-10 pool + injury/news assessment, paper only ----
 function realPool(){
  const legs=L10.results.map(r=>{
@@ -916,16 +1123,26 @@ function realBest(n,pool){
  const mixed=all.filter(c=>c.players>=1&&c.teams>=1);
  return (mixed.length?mixed:all).sort((a,b)=>b.edge-a.edge)[0]||null;
 }
-function realCardHtml(c,n){
+function realCardHtml(c,n,tags){
  if(!c)return `<section class="card"><h3>Real ${n}-leg</h3><p class="muted">Not enough eligible legs (need ${n} different games after injury exclusions).</p></section>`;
- return `<section class="card"><div class="row"><h3>Real ${n}-leg · paper</h3><span class="badge ${c.pass?"ok":"out"}">${c.pass?"PAPER ONLY":"NO BET"}</span></div>
- <p class="muted">${c.players} player · ${c.teams} team · one leg per game · prices −180 to +180 · adjusted chance = last-10 shrunk toward 50%, minus injury/news downgrade</p>
- <div class="big">${fmt(c.book)}</div>
- <p>Fair ${fmt(c.fair)} · <span class="${c.edge>=0?"pos":"neg"}">${c.edge>=0?"+":""}${c.edge.toFixed(1)} pts vs book</span> · adjusted chance ${pct(c.modelP)} · book-implied ${pct(c.bookP)}</p>
- ${c.legs.map(l=>`<div class="leg"><div class="row"><b>${esc(l10LineLabel(l))}</b><span>${fmt(l.price)}</span></div>
- <div class="muted">${l.hits}/${l.n} last ${l.n} · adjusted ${pct(l.adj)}${l.penalty?` (incl. −${Math.round(l.penalty*100)} pts injury/news)`:""} · ${esc(l.book)} · ${esc(l.game)}</div>
- ${l.flags.length?`<div>${l.flags.map(f=>`<span class="badge ${f.level==="ok"?"ok":"warn"}">${esc(f.label)}</span>`).join(" ")}</div>`:""}</div>`).join("")}
- <p class="muted">${c.pass?"Passes the edge gate with injuries checked. Paper/reference only — not a wager.":!injChecked()?"NO BET — injury check has not completed, availability is not guessed.":c.leagueFailed?"NO BET — ESPN injury feed failed for a leg's league; recheck in News.":"NO BET — fails the 1.5-pt edge gate after injury downgrades. Right legs, wrong price."}</p></section>`;
+ const save=pickCardSaveObj("book",`Real ${n}-leg`,c.legs,c.modelP,c.book);pickSave([save]);
+ return `<article class="pickcard"><div class="picktop"><span class="pickkind">👁️ Eye Pick · ${n}-leg parlay · book prices</span>
+ <span>${tags.map(t=>`<span class="picktag ${t==="VALUE"?"value":t==="LONG SHOT"?"long":""}">${t}</span>`).join(" ")}</span></div>
+ <div class="picktitle">Real ${n}-leg</div>
+ <div class="muted">${c.players} player · ${c.teams} team · one leg per game · prices −180 to +180 · ${esc(pickTiming(save.commence))}</div>
+ ${pickStampHtml(save.sig)}
+ <div class="pickchance"><span class="num">${Math.round(c.modelP*100)}%</span><span class="lbl">combined adjusted chance it hits<br>loses ~${((1-c.modelP)*10).toFixed(1)} of 10</span></div>
+ ${pickRiskHtml(c.modelP)}
+ <div class="pricechips"><div class="pricechip best"><b>${fmt(c.book)}</b><span>Combined best-leg price</span></div>
+ <div class="pricechip"><b>${fmt(c.fair)}</b><span>Fair price</span></div>
+ <div class="pricechip"><b>${fmt(pickMaxOdds(c.modelP))}</b><span>Most worth paying</span></div></div>
+ <div class="pickmeta">
+  <div><b class="${c.edge>=0?"pos":"neg"}">${c.edge>=0?"+":""}${c.edge.toFixed(1)} pts</b><span>Edge vs book</span></div>
+  <div><b>${pickDecimal(c.book).toFixed(2)}x</b><span>Paper payout</span></div>
+  <div><b>${c.pass?"PAPER ONLY":"NO BET"}</b><span>${c.pass?"Passes gates":"Fails a gate"}</span></div>
+ </div>
+ ${c.legs.map(l=>pickLegLineHtml(l,false)).join("")}
+ <p class="muted">Each leg uses its best price across loaded books (books may differ per leg). ${c.pass?"Passes the edge gate with injuries checked. Paper/reference only — not a wager.":!injChecked()?"NO BET — injury check has not completed, availability is not guessed.":c.leagueFailed?"NO BET — ESPN injury feed failed for a leg's league; recheck in News.":"NO BET — fails the 1.5-pt edge gate after injury downgrades. Right legs, wrong price."}</p></article>`;
 }
 let parlayCache={key:"",html:""};
 function parlayButtons(){return `<p><button class="act" onclick="loadReal()">${realState.loading?"Loading props…":"Load / refresh real props (NBA + NFL)"}</button></p>
@@ -945,14 +1162,24 @@ function realParlaysHtml(){
   <p class="muted">${realState.rows.length} real market boards loaded (${new Set(realState.rows.map(r=>r.game)).size} games). ${L10.running?"Grading every line against the last 10 games on ESPN — cards build automatically when it finishes.":L10.loadedAt?"Last-10 check finished with no graded lines — see reasons in the Last 10 tab, then retry.":"Starting Last-10 grading automatically — parlays are built from graded lines only, never from price alone."}</p>
   <p class="muted">${esc(L10.status)}</p>${parlayButtons()}
   <p class="muted">${esc(injStatusText())}</p></section>`+ourParlaysHtml()}
- const cacheKey=[realState.loadedAt,L10.loadedAt,NEWS.loadedAt,L10.results.length,NEWS.injuries.length,OUR.loadedAt,OUR.results.length].join("|");
+ const cacheKey=[realState.loadedAt,L10.loadedAt,NEWS.loadedAt,L10.results.length,NEWS.injuries.length,OUR.loadedAt,OUR.results.length,pickLedger().map(c=>c.sig+c.status).join(",")].join("|");
  if(parlayCache.key===cacheKey)return parlayCache.html;
  const {pool,excluded}=realPool();
  const seen=new Set();const exUniq=excluded.filter(l=>{const k=injNorm(l.name);if(seen.has(k))return false;seen.add(k);return true});
- const html=`<section class="card"><h2>Real parlays (injury-checked)</h2>
+ const cards=[2,3,4,5].map(n=>({n,c:realBest(n,pool)}));
+ const liveCards=cards.filter(x=>x.c);
+ const safestCard=[...liveCards].sort((a,b)=>b.c.modelP-a.c.modelP)[0];
+ const valueCard=[...liveCards].sort((a,b)=>(b.c.pass-a.c.pass)||(b.c.edge-a.c.edge))[0];
+ const safestLeg=[...pool].sort((a,b)=>b.adj-a.adj)[0];
+ const valueLeg=[...pool].sort((a,b)=>b.edgeLeg-a.edgeLeg)[0];
+ const singles=safestLeg&&valueLeg&&pickSig("book",[safestLeg])===pickSig("book",[valueLeg])
+  ?pickSingleHtml(safestLeg,["SAFEST","VALUE"],"book")
+  :(safestLeg?pickSingleHtml(safestLeg,["SAFEST"],"book"):"")+(valueLeg?pickSingleHtml(valueLeg,["VALUE"],"book"):"");
+ const html=`<section class="card"><h2>👁️ Eye Picks — real parlays (injury-checked)</h2>
  <p class="muted">${esc(injStatusText())}</p>${parlayButtons()}
- <p class="muted">Pool: ${pool.length} eligible legs from ${L10.results.length} graded lines across ${new Set(pool.map(l=>l.game)).size} games (top by adjusted edge, prices −180 to +180, one leg per game). History + availability only — not a prediction, not a wager.</p></section>
- ${[3,4,5].map(n=>realCardHtml(realBest(n,pool),n)).join("")}
+ <p class="muted">Pool: ${pool.length} eligible legs from ${L10.results.length} graded lines across ${new Set(pool.map(l=>l.game)).size} games (top by adjusted edge, prices −180 to +180, one leg per game). Every card shows adjusted chance, risk, best price across loaded books, fair price, and the most worth paying. History + availability only — not a prediction, not a wager.</p></section>
+ ${singles}
+ ${cards.map(({n,c})=>realCardHtml(c,n,[...(safestCard&&n===safestCard.n?["SAFEST"]:[]),...(valueCard&&n===valueCard.n?["VALUE"]:[]),...(n===5?["LONG SHOT"]:[])])) .join("")}
  ${exUniq.length?`<section class="card"><h3>Excluded by injuries/news (${exUniq.length})</h3>
  ${exUniq.slice(0,20).map(l=>`<div class="leg"><b>${esc(l.name)}</b> <span class="muted">${esc(l.game)}</span><div>${l.flags.map(f=>`<span class="badge out">${esc(f.label)}</span>`).join(" ")}</div></div>`).join("")}</section>`:""}`;
  const full=html+ourParlaysHtml();parlayCache={key:cacheKey,html:full};return full;
@@ -972,11 +1199,11 @@ function render(){
  else if(tab==="Real Board")el.innerHTML=realBoardHtml("Real Board");
  else if(tab==="NBA Props")el.innerHTML=realBoardHtml("NBA Props","basketball_nba");
  else if(tab==="NFL Props")el.innerHTML=realBoardHtml("NFL Props","americanfootball_nfl");
- else if(tab==="Record")el.innerHTML=`<section class="card"><h2>Public record</h2><div class="big">0–0</div>
- <p>No graded real paper cards yet. Nothing is backfilled or invented; the record starts empty and only real graded cards will count.</p></section>`;
+ else if(tab==="Record")el.innerHTML=pickRecordHtml();
  else el.innerHTML=`<section class="card"><h2>Learn</h2>
  <p><b>Fair price</b> turns a model chance into odds. <b>Edge</b> is model chance minus book-implied chance. <b>NO BET</b> is a result, not a failure.</p>
  <p><b>Our Lines vs book lines:</b> Our Lines are generated free from ESPN last-10 stats (median line, our fair odds) and labeled OUR LINE. Real Props are actual book prices from The Odds API. Only book prices can have edge; our-lines cards are always NO BET.</p>
+ <p><b>Eye Picks:</b> every card shows adjusted chance (last-10 shrunk toward 50%, minus injury/news downgrade), how often it loses out of 10, a risk meter, the best price across loaded books, fair price, and the most worth paying (fair minus a 1.5-pt safety). SAFEST = highest chance, VALUE = best edge, LONG SHOT = 5-leg. Cards shown before a game save to the Record tab and get a HIT! / MISS stamp from ESPN results — nothing backfilled.</p>
  <p><b>Injuries + news:</b> real cards exclude out/doubtful players, downgrade questionable/day-to-day/probable and news-risk legs, and downgrade team legs by team injury load. No injury check = NO BET.</p>
  <p class="muted">Lines move in real markets, and the number at a real book is the one that counts. This lab shows real players, real teams, and real book prices, plus clearly labeled Our Lines generated from ESPN stats.</p></section>`;
 }
