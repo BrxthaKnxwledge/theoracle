@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#171310">
+<meta name="theme-color" content="#160a1e">
 <title>The Oracle — Paper-Only Parlay Lab</title>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
@@ -126,6 +126,35 @@ a{color:var(--gold2)}
 .alertbar{background:linear-gradient(180deg,rgba(142,31,47,.95),rgba(94,18,30,.97));border:1px solid #d8a24a;border-radius:10px;padding:12px 14px;margin:12px 0;box-shadow:0 12px 28px rgba(0,0,0,.45)}
 .alertbar button{background:transparent;border:1px solid var(--gold);color:var(--gold2);border-radius:999px;padding:5px 12px;font-family:inherit;cursor:pointer;min-height:36px}
 @media(prefers-reduced-motion:reduce){.eye,.livedot{animation:none}html{scroll-behavior:auto}nav button,button.act{transition:none}}
+
+/* ===== Space replica UI (dark plum/gold) + Grok board, features unchanged ===== */
+:root{--plum:#160a1e;--plum2:#24102f;--plum3:#331845;--gold:#d4af37;--gold2:#f3d27a;--ink:#fff8e7;--muted:#cdb8d8;--line:rgba(212,175,55,.35)}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;background:radial-gradient(800px 420px at 50% -60px,rgba(212,175,55,.22),transparent 65%),radial-gradient(650px 500px at 110% 25%,rgba(122,44,160,.35),transparent 60%),linear-gradient(180deg,#1d0b28,#120716 55%,#160a1e);padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body:before{opacity:.18}
+header{display:grid;grid-template-columns:76px 1fr;column-gap:12px;align-items:center;text-align:left;max-width:760px;margin:auto;padding:16px 16px 4px}
+header .eye{grid-row:1/5;width:76px}
+header .kicker{font-size:9px;letter-spacing:.28em;text-indent:0}
+header h1{font-size:clamp(27px,7vw,38px);letter-spacing:.14em;text-indent:0;font-variant:normal;font-weight:800;color:#fff}
+header .rule{display:none}
+header .sub{font-style:normal;color:var(--gold2);font-size:14px}
+.banner{max-width:728px;border-radius:999px;background:rgba(51,24,69,.85);border-color:rgba(212,175,55,.5);outline:none;font-size:12px}
+nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));top:auto;z-index:20;display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:7px;border:1px solid rgba(212,175,55,.4);border-radius:22px;background:rgba(28,10,40,.94);box-shadow:0 18px 40px rgba(0,0,0,.55)}
+nav button{clip-path:none;border:0;border-radius:16px;background:transparent;color:#d9c6e6;min-height:48px;padding:6px 2px;font-size:11px;font-weight:650}
+nav button.on{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a1602;box-shadow:0 6px 18px rgba(212,175,55,.35)}
+.livebar{position:sticky;top:8px;z-index:15;background:rgba(36,16,47,.94);border-color:rgba(212,175,55,.45)}
+main{max-width:760px;padding:6px 12px 30px}
+.card,.pickcard{clip-path:none;border-radius:22px;border:1px solid rgba(212,175,55,.32);background:linear-gradient(165deg,rgba(61,29,82,.97),rgba(35,14,50,.98) 55%,rgba(24,9,36,.99));box-shadow:0 18px 38px rgba(0,0,0,.45),inset 0 1px 0 rgba(243,210,122,.18)}
+.card:before,.pickcard:before{inset:0;border:0}
+.card h2,.card h3{font-variant:normal;letter-spacing:.01em;color:#fff}
+.picktitle{font-variant:normal;font-weight:800;letter-spacing:0}
+.pickchance .num{color:#fff}
+.pickchance .num:after{content:"";display:block;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--gold),transparent);margin-top:5px}
+.pricechip{background:rgba(18,6,28,.65);border-color:rgba(205,184,216,.28)}
+button.act{border-radius:16px}
+input,select{background:#1c0a2a;border-color:rgba(212,175,55,.35)}
+.boardstrip{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.boardstrip span{flex:1;min-width:92px;text-align:center;padding:9px 6px;border-radius:14px;background:rgba(212,175,55,.14);border:1px solid rgba(212,175,55,.4);color:var(--gold2);font-weight:750;font-size:13px}
+@media(max-width:520px){header{grid-template-columns:64px 1fr}header .eye{width:64px}nav button{font-size:10px}main{padding-inline:10px}}
 </style></head><body>
 <header>
 <!-- Original all-seeing-eye artwork drawn for this app; no game assets or insignia. -->
@@ -167,7 +196,7 @@ function combos(arr,n,start=0,pick=[],out=[]){
    pick.push(arr[i]);combos(arr,n,i+1,pick,out);pick.pop();
  }return out}
 let tab="Parlays";
-const TABS=["Real Props","Last 10","News","Injury Report","Parlays","Record","Learn"];let tab0="Real Props";tab="Real Props";
+const TABS=["Parlays","Real Props","Last 10","News","Injury Report","Record","Learn"];const TAB_LABEL={"Parlays":"Picks","Real Props":"Board","Injury Report":"Injuries"};tab="Parlays";
 
 const NBA_MARKETS="player_points,player_points_q1,player_rebounds,player_rebounds_q1,player_assists,player_assists_q1,player_threes,player_blocks,player_steals,player_blocks_steals,player_turnovers,player_points_rebounds_assists,player_points_rebounds,player_points_assists,player_rebounds_assists,player_field_goals,player_frees_made,player_frees_attempts,player_first_basket,player_first_team_basket,player_double_double,player_triple_double,player_method_of_first_basket,player_fantasy_points,player_points_alternate,player_rebounds_alternate,player_assists_alternate,player_blocks_alternate,player_steals_alternate,player_turnovers_alternate,player_threes_alternate,player_points_assists_alternate,player_points_rebounds_alternate,player_rebounds_assists_alternate,player_points_rebounds_assists_alternate,player_fantasy_points_alternate".split(",");
 const NFL_MARKETS="player_assists,player_defensive_interceptions,player_field_goals,player_kicking_points,player_pass_attempts,player_pass_completions,player_pass_interceptions,player_pass_longest_completion,player_pass_rush_yds,player_pass_rush_reception_tds,player_pass_rush_reception_yds,player_pass_tds,player_pass_yds,player_pass_yds_q1,player_pats,player_receptions,player_reception_longest,player_reception_tds,player_reception_yds,player_rush_attempts,player_rush_longest,player_rush_reception_tds,player_rush_reception_yds,player_rush_tds,player_rush_yds,player_sacks,player_solo_tackles,player_tackles_assists,player_tds_over,player_tds,player_1st_td,player_anytime_td,player_last_td,player_assists_alternate,player_field_goals_alternate,player_kicking_points_alternate,player_pass_attempts_alternate,player_pass_completions_alternate,player_pass_interceptions_alternate,player_pass_longest_completion_alternate,player_pass_rush_yds_alternate,player_pass_rush_reception_tds_alternate,player_pass_rush_reception_yds_alternate,player_pass_tds_alternate,player_pass_yds_alternate,player_pats_alternate,player_receptions_alternate,player_reception_longest_alternate,player_reception_tds_alternate,player_reception_yds_alternate,player_rush_attempts_alternate,player_rush_longest_alternate,player_rush_reception_tds_alternate,player_rush_reception_yds_alternate,player_rush_tds_alternate,player_rush_yds_alternate,player_sacks_alternate,player_solo_tackles_alternate,player_tackles_assists_alternate".split(",");
@@ -710,7 +739,7 @@ function ourParlaysHtml(){
 // Injured players who appear on loaded Real Props get flagged so parlays can avoid them.
 const NEWS={failed:[],status:"Tap Load — or it loads automatically when you open this tab.",injuries:[],articles:[],loadedAt:0,loading:false,league:"all",query:""};
 const NEWS_LEAGUES=[{key:"nba",label:"NBA",sport:"basketball",league:"nba"},{key:"nfl",label:"NFL",sport:"football",league:"nfl"}];
-function openTab(t){tab=t;render();liveTick(true);const n=document.getElementById("tabs");if(n)window.scrollTo({top:Math.max(0,n.offsetTop-2),behavior:"smooth"})}
+function openTab(t){tab=t;render();liveTick(true);window.scrollTo({top:0,behavior:"smooth"})}
 // ---- Live engine: every tab auto-updates while the app is open & visible ----
 // Props (Odds API, quota): 60 min (both leagues), pause at low quota.
 // News/Injuries (ESPN, free): 5 min on ALL tabs. Our Lines (ESPN-generated): auto-load + 30 min.
@@ -1552,13 +1581,13 @@ function realParlaysHtml(){
  const hasKey=!!localStorage.getItem("oracleOddsKey");
  if(!realState.rows.length){
   if(hasKey&&!realState.loading&&!realState.parlayAutoTried){realState.parlayAutoTried=true;setTimeout(()=>loadReal(true),50)}
-  return `<section class="card"><h2>Real parlays (injury-checked)</h2>
-  <p class="muted">${hasKey?(realState.loading?"Loading real NBA + NFL props automatically…":"Real props auto-load on open. Tap below if they have not appeared."):"Save your free Odds API key in the Real Props tab once — then props, Last 10, injuries and parlays all auto-load."}</p>
+  return `<section class="card"><h2>👁️ Picks — Best on this board</h2><div class="boardstrip"><span>Best 3</span><span>Best 4</span><span>Best 5</span><span>Best 2</span></div>
+  <p class="muted">${hasKey?(realState.loading?"Loading real NBA + NFL props automatically…":"Real props auto-load on open. Tap below if they have not appeared."):"Save your free Odds API key in the Board tab once — then props, Last 10, injuries and parlays all auto-load."}</p>
   <p class="muted">${esc(realState.status)} ${esc(realState.quota)}</p>${parlayButtons()}
   <p class="muted">${esc(injStatusText())}</p></section>`+ourParlaysHtml()}
  if(!L10.results.length){
   if(!L10.running&&!L10.loadedAt)setTimeout(()=>checkLast10(),50);
-  return `<section class="card"><h2>Real parlays (injury-checked)</h2>
+  return `<section class="card"><h2>👁️ Picks — Best on this board</h2><div class="boardstrip"><span>Best 3</span><span>Best 4</span><span>Best 5</span><span>Best 2</span></div>
   <p class="muted">${realState.rows.length} real market boards loaded (${new Set(realState.rows.map(r=>r.game)).size} games). ${L10.running?"Grading every line against the last 10 games on ESPN — cards build automatically when it finishes.":L10.loadedAt?"Last-10 check finished with no graded lines — see reasons in the Last 10 tab, then retry.":"Starting Last-10 grading automatically — parlays are built from graded lines only, never from price alone."}</p>
   <p class="muted">${esc(L10.status)}</p>${parlayButtons()}
   <p class="muted">${esc(injStatusText())}</p></section>`+ourParlaysHtml()}
@@ -1575,7 +1604,7 @@ function realParlaysHtml(){
  const singles=safestLeg&&valueLeg&&pickSig("book",[safestLeg])===pickSig("book",[valueLeg])
   ?pickSingleHtml(safestLeg,["SAFEST","VALUE"],"book")
   :(safestLeg?pickSingleHtml(safestLeg,["SAFEST"],"book"):"")+(valueLeg?pickSingleHtml(valueLeg,["VALUE"],"book"):"");
- const html=`<section class="card"><h2>👁️ Eye Picks — real parlays (injury-checked)</h2>
+ const html=`<section class="card"><h2>👁️ Picks — Best on this board</h2><div class="boardstrip"><span>Best 3</span><span>Best 4</span><span>Best 5</span><span>Best 2</span></div>
  <p class="muted">${esc(injStatusText())}</p>${parlayButtons()}
  <p class="muted">🔔 Pre-tip alerts ${alertSettings().on?"ON — "+alertSettings().lead+" min before saved cards start, plus steam moves":"off"} · manage in the Record tab.</p>
  <p class="muted"><b>Best 3, Best 4 and Best 5 on this board</b> — player + team legs mixed when available, one leg per game, prices −180 to +180, fair furthest from the book price wins. Fair chance is juice-stripped from both sides of the same book, then one capped ±3-pt nudge from last-10 history (not a trained prediction); a star who has slid down the depth chart counts as a reserve (−2). 🧠 Context (matchup, pace proxy, rest, home/away, movement, form, volatility) adjusts each leg up to ±4 pts, capped with the nudge at ±5 from fair so home/rest/pace are not double-counted — every factor is labeled on the leg. Pool: ${pool.length} eligible legs from ${L10.results.length} graded lines across ${new Set(pool.map(l=>l.game)).size} games. Lines move — the number at a real book is the one that counts. Paper only, not a wager.</p></section>
@@ -1590,7 +1619,7 @@ function realParlaysHtml(){
 
 function render(){
  LIVE.lastRender=Date.now();updateLiveBar();
- document.getElementById("tabs").innerHTML=TABS.map(t=>`<button class="${t===tab?"on":""}" aria-pressed="${t===tab}" onclick="openTab('${t}')">${t}</button>`).join("");
+ document.getElementById("tabs").innerHTML=TABS.map(t=>`<button class="${t===tab?"on":""}" aria-pressed="${t===tab}" onclick="openTab('${t}')">${TAB_LABEL[t]||t}</button>`).join("");
  const el=document.getElementById("app");
  if(tab==="Real Props")el.innerHTML=realHtml();
  else if(tab==="Last 10")el.innerHTML=last10Html();
