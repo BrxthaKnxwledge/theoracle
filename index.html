@@ -24,8 +24,8 @@ h1{margin:2px 0 0;font-size:clamp(32px,9vw,48px);letter-spacing:.22em;text-inden
 .sub{color:var(--parch);font-style:italic;letter-spacing:.04em;margin:6px 0}
 .kicker{color:var(--muted);font-size:12px;letter-spacing:.34em;text-indent:.34em;text-transform:uppercase}
 .banner{position:relative;background:linear-gradient(180deg,rgba(142,31,47,.92),rgba(94,18,30,.95));border:1px solid #d8a24a;outline:1px solid rgba(0,0,0,.6);outline-offset:-5px;border-radius:4px;padding:12px 16px;margin:14px auto;max-width:728px;width:calc(100% - 32px);text-align:center;font-weight:bold;box-shadow:0 12px 28px rgba(0,0,0,.45)}
-nav{display:flex;gap:6px;overflow:auto;padding:10px 12px;position:sticky;top:0;background:rgba(20,16,12,.94);backdrop-filter:blur(8px);z-index:5;border-block:1px solid rgba(201,162,39,.35)}
-nav button{flex:1;white-space:nowrap;background:linear-gradient(180deg,#33271b,#211912);color:var(--parch);border:1px solid var(--line);border-radius:3px;padding:11px 10px;font-family:inherit;letter-spacing:.03em;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:6px;overflow:visible;padding:10px 12px;position:sticky;top:0;background:rgba(20,16,12,.94);backdrop-filter:blur(8px);z-index:5;border-block:1px solid rgba(201,162,39,.35)}
+nav button{white-space:normal;min-height:44px;background:linear-gradient(180deg,#33271b,#211912);color:var(--parch);border:1px solid var(--line);border-radius:3px;padding:11px 10px;font-family:inherit;letter-spacing:.03em;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
 nav button.on{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#241806;font-weight:bold;border-color:#ffe9a3}
 main{position:relative;padding:8px 14px 90px;max-width:760px;margin:auto}
 .card{position:relative;background:linear-gradient(165deg,rgba(58,44,29,.96),rgba(31,24,18,.98) 55%,rgba(22,17,13,.98));border:1px solid var(--line);border-radius:6px;padding:18px;margin:16px 0;box-shadow:0 16px 34px rgba(0,0,0,.42),inset 0 1px 0 rgba(240,212,122,.14);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
@@ -150,9 +150,9 @@ return `<section class="card"><h2>Real NBA + NFL Props</h2>
 <input id="oddsKey" type="password" placeholder="Odds API key" value="${esc(k)}" style="width:100%;padding:12px;border-radius:4px">
 <p><button class="act" onclick="saveKey()">Save key on this device</button></p>
 <p class="muted">Free tier = 500 credits/month. Each market × region per game costs credits, so loading EVERY type for many games burns quota fast. Pick a league + game count, then load. Core = main props; ALL = every player + team market type listed by The Odds API.</p>
-<div class="grid"><select id="league" onchange="localStorage.setItem('oracleLeague',this.value)" style="padding:12px"><option value="basketball_nba"${(localStorage.getItem("oracleLeague")||"basketball_nba")==="basketball_nba"?" selected":""}>NBA</option><option value="americanfootball_nfl"${localStorage.getItem("oracleLeague")==="americanfootball_nfl"?" selected":""}>NFL</option></select>
+<div class="grid"><select id="league" onchange="localStorage.setItem('oracleLeague2',this.value)" style="padding:12px"><option value="both"${(localStorage.getItem("oracleLeague2")||"both")==="both"?" selected":""}>NBA + NFL</option><option value="basketball_nba"${localStorage.getItem("oracleLeague2")==="basketball_nba"?" selected":""}>NBA</option><option value="americanfootball_nfl"${localStorage.getItem("oracleLeague2")==="americanfootball_nfl"?" selected":""}>NFL</option></select>
 <select id="scope" onchange="localStorage.setItem('oracleScope',this.value)" style="padding:12px"><option value="core"${(localStorage.getItem("oracleScope")||"core")==="core"?" selected":""}>Core props</option><option value="all"${localStorage.getItem("oracleScope")==="all"?" selected":""}>ALL prop types</option><option value="team"${localStorage.getItem("oracleScope")==="team"?" selected":""}>Team only</option></select></div>
-<p class="muted">Auto-live: props refresh themselves while the app is open (Core/Team every 15 min, ALL every 60 min to protect your free 500-credit quota; pauses if quota runs low). News + injuries refresh every 5 min on every tab, Last 10 re-grades after each props refresh, and Parlays rebuild from the newest data. Pause anytime in the LIVE bar up top.</p>
+<p class="muted">Auto-live: props load automatically on open (NBA + NFL, first 3 games each = up to 6 games for 3/4/5-leg cards) and refresh every 60 min while open to protect your free 500-credit quota (pauses if quota runs low; manual Load anytime). News + injuries refresh every 5 min on every tab, Last 10 re-grades after each props refresh, and Parlays rebuild from the newest data. Pause anytime in the LIVE bar up top.</p>
 <p><button class="act" onclick="loadReal()">Load real props</button></p>
 <p class="muted">${esc(realState.status)} ${esc(realState.quota)}</p>
 <p><button class="act" onclick="checkLast10()">Check last 10 hit rates (ESPN)</button></p>
@@ -163,26 +163,31 @@ ${last10SummaryHtml()}
 ${realState.rows.map(r=>`<section class="card"><h3>${esc(r.game)}</h3><p class="muted">${esc(r.when)} · ${esc(r.book)} · ${esc(r.market)}</p>${r.outcomes.map(o=>`<div class="leg"><div class="row"><b>${esc(o.description||o.name)}</b><span>${fmt(o.price)}</span></div><div class="muted">${esc(o.name)}${o.point!=null?" "+o.point:""}</div></div>`).join("")}</section>`).join("")}`}
 function saveKey(){localStorage.setItem("oracleOddsKey",document.getElementById("oddsKey").value.trim());realState.status="Key saved on this device — loading live props…";render();loadReal()}
 async function loadReal(auto){if(realState.loading)return;const key=localStorage.getItem("oracleOddsKey");if(!key){if(!auto){realState.status="Paste + save your free key first.";render()}return}
-const sport=(document.getElementById("league")||{}).value||localStorage.getItem("oracleLeague")||"basketball_nba";
+const leagueSel=(document.getElementById("league")||{}).value||localStorage.getItem("oracleLeague2")||"both";
 const scope=(document.getElementById("scope")||{}).value||localStorage.getItem("oracleScope")||"core";
-localStorage.setItem("oracleLeague",sport);localStorage.setItem("oracleScope",scope);
-realState.loading=true;
-const player=sport.includes("nba")?NBA_MARKETS:NFL_MARKETS;
-const markets=scope==="team"?TEAM_MARKETS:scope==="all"?[...player,...TEAM_MARKETS]:player.slice(0,12);
-realState.status=(auto?"Auto-refreshing":"Loading")+" games…";render();
-try{const er=await fetch(`https://api.the-odds-api.com/v4/sports/${sport}/events?apiKey=${encodeURIComponent(key)}`);
-if(!er.ok)throw new Error("Events "+er.status+" — check key/quota");
-const events=(await er.json()).slice(0,3);realState.rows=[];
-for(const ev of events){ // chunk markets to avoid URL limits
- for(let i=0;i<markets.length;i+=15){const chunk=markets.slice(i,i+15).join(",");
-  const r=await fetch(`https://api.the-odds-api.com/v4/sports/${sport}/events/${ev.id}/odds?apiKey=${encodeURIComponent(key)}&regions=us&markets=${chunk}&oddsFormat=american`);
-  realState.quota="Quota remaining: "+(r.headers.get("x-requests-remaining")||"?");
-  if(!r.ok)continue;const d=await r.json();
-  (d.bookmakers||[]).forEach(b=>b.markets.forEach(m=>realState.rows.push({sport,away:d.away_team,home:d.home_team,commence:d.commence_time,game:`${d.away_team} @ ${d.home_team}`,when:new Date(d.commence_time).toLocaleString(),book:b.title,market:m.key,outcomes:m.outcomes})));
-  realState.status=`Loaded ${realState.rows.length} market boards…`;render();
- }}
+localStorage.setItem("oracleLeague2",leagueSel);localStorage.setItem("oracleScope",scope);
+const sports=leagueSel==="both"?["basketball_nba","americanfootball_nfl"]:[leagueSel];
+realState.loading=true;realState.rows=[];
+realState.status=(auto?"Auto-refreshing":"Loading")+" NBA/NFL games…";render();
+try{
+ for(const sport of sports){
+  const player=sport.includes("nba")?NBA_MARKETS:NFL_MARKETS;
+  // Core = main player props + main team markets, so Parlays can mix player+team legs.
+  const markets=scope==="team"?TEAM_MARKETS:scope==="all"?[...player,...TEAM_MARKETS]:[...player.slice(0,12),"h2h","spreads","totals","team_totals"];
+  const er=await fetch(`https://api.the-odds-api.com/v4/sports/${sport}/events?apiKey=${encodeURIComponent(key)}`);
+  if(!er.ok)throw new Error("Events "+er.status+" — check key/quota");
+  const events=(await er.json()).slice(0,3); // 3 games/league; Both = up to 6 games, enough for 5-leg
+  for(const ev of events){
+   for(let i=0;i<markets.length;i+=15){const chunk=markets.slice(i,i+15).join(",");
+    const r=await fetch(`https://api.the-odds-api.com/v4/sports/${sport}/events/${ev.id}/odds?apiKey=${encodeURIComponent(key)}&regions=us&markets=${chunk}&oddsFormat=american`);
+    realState.quota="Quota remaining: "+(r.headers.get("x-requests-remaining")||"?");
+    if(!r.ok)continue;const d=await r.json();
+    (d.bookmakers||[]).forEach(b=>b.markets.forEach(m=>realState.rows.push({sport,away:d.away_team,home:d.home_team,commence:d.commence_time,game:`${d.away_team} @ ${d.home_team}`,when:new Date(d.commence_time).toLocaleString(),book:b.title,market:m.key,outcomes:m.outcomes})));
+    realState.status=`Loaded ${realState.rows.length} market boards…`;if(tab==="Real Props"||tab==="Parlays")render();
+   }}}
 realState.loadedAt=Date.now();
-realState.status=realState.rows.length?`Loaded ${realState.rows.length} real market boards (first 3 games) · updated ${new Date(realState.loadedAt).toLocaleTimeString()} · auto-refresh on. Reference only.`:"No props returned yet for these games/books.";
+const games=new Set(realState.rows.map(r=>r.game)).size;
+realState.status=realState.rows.length?`Loaded ${realState.rows.length} real market boards · ${games} games · updated ${new Date(realState.loadedAt).toLocaleTimeString()} · auto-refresh on. Reference only.`:"No props returned yet for these games/books.";
 }catch(e){realState.status="Failed: "+e.message}realState.loading=false;render();
 if(realState.rows.length){ensureInjuries();checkLast10()}}
 
@@ -379,7 +384,7 @@ async function checkLast10(){
     L10.results.push(graded);
    }catch(e){L10.unavailable.push({...c,reason:e.message})}
    L10.checked++;
-   if(L10.checked%10===0){L10.status=`Checking last 10… ${L10.checked}/${L10.total}`;if(tab==="Last 10"||tab==="Real Props")render()}
+   if(L10.checked%10===0){L10.status=`Checking last 10… ${L10.checked}/${L10.total}`;if(tab==="Last 10"||tab==="Real Props"||tab==="Parlays")render()}
   }}
  await Promise.all([worker(),worker(),worker(),worker()]);
  L10.results.sort((a,b)=>b.rate-a.rate||b.hits-a.hits||b.n-a.n);
@@ -426,13 +431,13 @@ const NEWS={failed:[],status:"Tap Load — or it loads automatically when you op
 const NEWS_LEAGUES=[{key:"nba",label:"NBA",sport:"basketball",league:"nba"},{key:"nfl",label:"NFL",sport:"football",league:"nfl"}];
 function openTab(t){tab=t;render();liveTick(true)}
 // ---- Live engine: every tab auto-updates while the app is open & visible ----
-// Props (Odds API, quota): Core/Team 15 min, ALL 60 min, pause at low quota.
+// Props (Odds API, quota): 60 min (both leagues), pause at low quota.
 // News/Injuries (ESPN, free): 5 min on ALL tabs so Parlays stay injury-current.
 // Last 10 (ESPN logs, cached): re-grades after each props load + every 30 min.
 // Parlays/Board/Record/Learn recompute on render; clock ticks every second.
 // Hidden/background tab pauses (browsers throttle timers) and catches up on return.
 const LIVE={on:localStorage.getItem("oracleLive")!=="off",lastRender:Date.now()};
-function livePropsMs(){return (localStorage.getItem("oracleScope")||"core")==="all"?60*60*1000:15*60*1000}
+function livePropsMs(){return 60*60*1000} // both leagues per load: 60m protects free quota
 function liveQuotaLow(){const m=/Quota remaining:\s*(\d+)/.exec(realState.quota||"");return m&&+m[1]<=25}
 function liveFmt(t){return t?new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit"}):"—"}
 function liveNextIn(due){const ms=due-Date.now();if(ms<=0)return"now";const m=Math.floor(ms/60000),sec=Math.floor(ms%60000/1000);return m?`in ${m}m ${sec}s`:`in ${sec}s`}
@@ -663,8 +668,8 @@ function realPool(){
  }).filter(l=>l.price>=-180&&l.price<=180);
  const excluded=legs.filter(l=>l.excluded);
  const live=legs.filter(l=>!l.excluded).sort((a,b)=>b.edgeLeg-a.edgeLeg);
- const pool=[...new Map([...live.filter(l=>l.kind==="Player").slice(0,24),
-   ...live.filter(l=>l.kind==="Team").slice(0,8)]
+ const pool=[...new Map([...live.filter(l=>l.kind==="Player").slice(0,18),
+   ...live.filter(l=>l.kind==="Team").slice(0,6)]
   .map(l=>[l.game+"|"+l.market+"|"+l.name+"|"+l.side+"|"+l.point,l])).values()];
  return{pool,excluded};
 }
@@ -693,21 +698,35 @@ function realCardHtml(c,n){
  ${l.flags.length?`<div>${l.flags.map(f=>`<span class="badge ${f.level==="ok"?"ok":"warn"}">${esc(f.label)}</span>`).join(" ")}</div>`:""}</div>`).join("")}
  <p class="muted">${c.pass?"Passes the edge gate with injuries checked. Paper/reference only — not a wager.":!injChecked()?"NO BET — injury check has not completed, availability is not guessed.":c.leagueFailed?"NO BET — ESPN injury feed failed for a leg's league; recheck in News.":"NO BET — fails the 1.5-pt edge gate after injury downgrades. Right legs, wrong price."}</p></section>`;
 }
+let parlayCache={key:"",html:""};
+function parlayButtons(){return `<p><button class="act" onclick="loadReal()">${realState.loading?"Loading props…":"Load / refresh real props (NBA + NFL)"}</button></p>
+ <p><button class="act" onclick="checkLast10()">${L10.running?"Checking last 10…":"Check last 10 (ESPN)"}</button></p>
+ <p><button class="act" onclick="ensureInjuries(true)">Recheck injuries + news (ESPN)</button></p>`}
 function realParlaysHtml(){
- if(!realState.rows.length)return `<section class="card"><h2>Real parlays (injury-checked)</h2>
- <p class="muted">Load real props in the Real Props tab, then Check last 10 — real 3/4/5-leg paper parlays are built here from that pool, with ESPN injuries + news applied: out/doubtful excluded, questionable downgraded.</p></section>`;
- if(!L10.results.length)return `<section class="card"><h2>Real parlays (injury-checked)</h2>
- <p class="muted">${realState.rows.length} real market boards loaded. Tap Check last 10 (Real Props tab) to grade lines — parlays are built from graded lines only, never from price alone.</p>
- <p class="muted">${esc(injStatusText())}</p></section>`;
+ const hasKey=!!localStorage.getItem("oracleOddsKey");
+ if(!realState.rows.length){
+  if(hasKey&&!realState.loading&&!realState.parlayAutoTried){realState.parlayAutoTried=true;setTimeout(()=>loadReal(true),50)}
+  return `<section class="card"><h2>Real parlays (injury-checked)</h2>
+  <p class="muted">${hasKey?(realState.loading?"Loading real NBA + NFL props automatically…":"Real props auto-load on open. Tap below if they have not appeared."):"Save your free Odds API key in the Real Props tab once — then props, Last 10, injuries and parlays all auto-load."}</p>
+  <p class="muted">${esc(realState.status)} ${esc(realState.quota)}</p>${parlayButtons()}
+  <p class="muted">${esc(injStatusText())}</p></section>`}
+ if(!L10.results.length){
+  if(!L10.running&&!L10.loadedAt)setTimeout(()=>checkLast10(),50);
+  return `<section class="card"><h2>Real parlays (injury-checked)</h2>
+  <p class="muted">${realState.rows.length} real market boards loaded (${new Set(realState.rows.map(r=>r.game)).size} games). ${L10.running?"Grading every line against the last 10 games on ESPN — cards build automatically when it finishes.":L10.loadedAt?"Last-10 check finished with no graded lines — see reasons in the Last 10 tab, then retry.":"Starting Last-10 grading automatically — parlays are built from graded lines only, never from price alone."}</p>
+  <p class="muted">${esc(L10.status)}</p>${parlayButtons()}
+  <p class="muted">${esc(injStatusText())}</p></section>`}
+ const cacheKey=[realState.loadedAt,L10.loadedAt,NEWS.loadedAt,L10.results.length,NEWS.injuries.length].join("|");
+ if(parlayCache.key===cacheKey)return parlayCache.html;
  const {pool,excluded}=realPool();
  const seen=new Set();const exUniq=excluded.filter(l=>{const k=injNorm(l.name);if(seen.has(k))return false;seen.add(k);return true});
- return `<section class="card"><h2>Real parlays (injury-checked)</h2>
- <p class="muted">${esc(injStatusText())}</p>
- <p><button class="act" onclick="ensureInjuries(true)">Recheck injuries + news (ESPN)</button></p>
- <p class="muted">Pool: ${pool.length} eligible legs from ${L10.results.length} graded lines (top by adjusted edge, prices −180 to +180). History + availability only — not a prediction, not a wager.</p></section>
+ const html=`<section class="card"><h2>Real parlays (injury-checked)</h2>
+ <p class="muted">${esc(injStatusText())}</p>${parlayButtons()}
+ <p class="muted">Pool: ${pool.length} eligible legs from ${L10.results.length} graded lines across ${new Set(pool.map(l=>l.game)).size} games (top by adjusted edge, prices −180 to +180, one leg per game). History + availability only — not a prediction, not a wager.</p></section>
  ${[3,4,5].map(n=>realCardHtml(realBest(n,pool),n)).join("")}
  ${exUniq.length?`<section class="card"><h3>Excluded by injuries/news (${exUniq.length})</h3>
  ${exUniq.slice(0,20).map(l=>`<div class="leg"><b>${esc(l.name)}</b> <span class="muted">${esc(l.game)}</span><div>${l.flags.map(f=>`<span class="badge out">${esc(f.label)}</span>`).join(" ")}</div></div>`).join("")}</section>`:""}`;
+ parlayCache={key:cacheKey,html};return html;
 }
 
 
@@ -735,5 +754,5 @@ function render(){
 }
 render();
 liveTick(true); // auto-load props (if key saved) + news/injuries on open, every tab
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{});
 </script></body></html>
