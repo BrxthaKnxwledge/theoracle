@@ -138,7 +138,7 @@ header h1{font-size:clamp(27px,7vw,38px);letter-spacing:.14em;text-indent:0;font
 header .rule{display:none}
 header .sub{font-style:normal;color:var(--gold2);font-size:14px}
 .banner{max-width:728px;border-radius:999px;background:rgba(51,24,69,.85);border-color:rgba(212,175,55,.5);outline:none;font-size:12px}
-nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));top:auto;z-index:20;display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:7px;border:1px solid rgba(212,175,55,.4);border-radius:22px;background:rgba(28,10,40,.94);box-shadow:0 18px 40px rgba(0,0,0,.55)}
+nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));top:auto;z-index:20;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;padding:7px;border:1px solid rgba(212,175,55,.4);border-radius:22px;background:rgba(28,10,40,.94);box-shadow:0 18px 40px rgba(0,0,0,.55)}
 nav button{clip-path:none;border:0;border-radius:16px;background:transparent;color:#d9c6e6;min-height:48px;padding:6px 2px;font-size:11px;font-weight:650}
 nav button.on{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a1602;box-shadow:0 6px 18px rgba(212,175,55,.35)}
 .livebar{position:sticky;top:8px;z-index:15;background:rgba(36,16,47,.94);border-color:rgba(212,175,55,.45)}
@@ -188,11 +188,13 @@ header .sub{color:#ead9b0;font-style:italic;letter-spacing:.04em;font-size:16px;
 <div class="kicker">The Eye Watches The Price</div><h1>THE ORACLE</h1>
 <div class="rule"><span></span></div>
 <p class="sub">It sees the price before the game speaks.</p></header>
-<div class="banner">Private reference · Paper-only · Book props via your own Odds API key · Our Lines generated from ESPN stats · Not a wager.</div>
+<div class="banner">Paper-only · ESPN lines only · No API key · Not a wager.</div>
 <nav id="tabs"></nav><div class="livebar" id="liveBar" role="status" aria-live="polite"></div><main id="app"></main>
 <script>
 "use strict";
-// Real players, teams, and prices only — loaded from The Odds API / ESPN.
+// ESPN only: real players/teams, lines generated from ESPN last-10 stats.
+// Remove any previously saved Odds API key/settings — no key is used anymore.
+try{["oracleOddsKey","oracleLeague2","oracleScope","oracleBoardFilter","oracleLineHistory"].forEach(k=>localStorage.removeItem(k))}catch(e){}
 const implied=o=>o<0?(-o)/((-o)+100):100/(o+100);
 const toOdds=p=>p>=.5?Math.round(-100*p/(1-p)):Math.round(100*(1-p)/p);
 const fmt=o=>(o>0?"+":"")+o;
@@ -204,71 +206,16 @@ function combos(arr,n,start=0,pick=[],out=[]){
    pick.push(arr[i]);combos(arr,n,i+1,pick,out);pick.pop();
  }return out}
 let tab="Parlays";
-const TABS=["Parlays","Real Props","Last 10","News","Injury Report","Record","Learn"];const TAB_LABEL={"Parlays":"Picks","Real Props":"Board","Injury Report":"Injuries"};tab="Parlays";
+const TABS=["Parlays","Real Props","News","Injury Report","Record","Learn"];const TAB_LABEL={"Parlays":"Picks","Real Props":"Board","Injury Report":"Injuries"};tab="Parlays";
 
-const NBA_MARKETS="player_points,player_points_q1,player_rebounds,player_rebounds_q1,player_assists,player_assists_q1,player_threes,player_blocks,player_steals,player_blocks_steals,player_turnovers,player_points_rebounds_assists,player_points_rebounds,player_points_assists,player_rebounds_assists,player_field_goals,player_frees_made,player_frees_attempts,player_first_basket,player_first_team_basket,player_double_double,player_triple_double,player_method_of_first_basket,player_fantasy_points,player_points_alternate,player_rebounds_alternate,player_assists_alternate,player_blocks_alternate,player_steals_alternate,player_turnovers_alternate,player_threes_alternate,player_points_assists_alternate,player_points_rebounds_alternate,player_rebounds_assists_alternate,player_points_rebounds_assists_alternate,player_fantasy_points_alternate".split(",");
-const NFL_MARKETS="player_assists,player_defensive_interceptions,player_field_goals,player_kicking_points,player_pass_attempts,player_pass_completions,player_pass_interceptions,player_pass_longest_completion,player_pass_rush_yds,player_pass_rush_reception_tds,player_pass_rush_reception_yds,player_pass_tds,player_pass_yds,player_pass_yds_q1,player_pats,player_receptions,player_reception_longest,player_reception_tds,player_reception_yds,player_rush_attempts,player_rush_longest,player_rush_reception_tds,player_rush_reception_yds,player_rush_tds,player_rush_yds,player_sacks,player_solo_tackles,player_tackles_assists,player_tds_over,player_tds,player_1st_td,player_anytime_td,player_last_td,player_assists_alternate,player_field_goals_alternate,player_kicking_points_alternate,player_pass_attempts_alternate,player_pass_completions_alternate,player_pass_interceptions_alternate,player_pass_longest_completion_alternate,player_pass_rush_yds_alternate,player_pass_rush_reception_tds_alternate,player_pass_rush_reception_yds_alternate,player_pass_tds_alternate,player_pass_yds_alternate,player_pats_alternate,player_receptions_alternate,player_reception_longest_alternate,player_reception_tds_alternate,player_reception_yds_alternate,player_rush_attempts_alternate,player_rush_longest_alternate,player_rush_reception_tds_alternate,player_rush_reception_yds_alternate,player_rush_tds_alternate,player_rush_yds_alternate,player_sacks_alternate,player_solo_tackles_alternate,player_tackles_assists_alternate".split(",");
-const TEAM_MARKETS="h2h,spreads,totals,alternate_spreads,alternate_totals,team_totals,alternate_team_totals,h2h_q1,h2h_q2,h2h_q3,h2h_q4,h2h_h1,h2h_h2,spreads_q1,spreads_q2,spreads_q3,spreads_q4,spreads_h1,spreads_h2,alternate_spreads_q1,alternate_spreads_q2,alternate_spreads_q3,alternate_spreads_q4,alternate_spreads_h1,alternate_spreads_h2,totals_q1,totals_q2,totals_q3,totals_q4,totals_h1,totals_h2,alternate_totals_q1,alternate_totals_q2,alternate_totals_q3,alternate_totals_q4,alternate_totals_h1,alternate_totals_h2,team_totals_h1,team_totals_h2,team_totals_q1,team_totals_q2,team_totals_q3,team_totals_q4,alternate_team_totals_h1,alternate_team_totals_h2,alternate_team_totals_q1,alternate_team_totals_q2,alternate_team_totals_q3,alternate_team_totals_q4".split(",");
-let realState={status:"",rows:[],quota:"",loading:false,loadedAt:0};
 const esc=x=>String(x??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function realHtml(){const k=localStorage.getItem("oracleOddsKey")||"";
-return `<section class="card"><h2>Real NBA + NFL Props</h2>
-<p class="muted">Private reference only. Your free Odds API key stays on this device (localStorage), never in the app code. Get one at the-odds-api.com → free key. Paste it here once.</p>
-<input id="oddsKey" type="password" placeholder="Odds API key" value="${esc(k)}" style="width:100%;padding:12px;border-radius:4px">
-<p><button class="act" onclick="saveKey()">Save key on this device</button></p>
-<p class="muted">Free tier = 500 credits/month. Each market × region per game costs credits, so loading EVERY type for many games burns quota fast. Pick a league + game count, then load. Core = main props; ALL = every player + team market type listed by The Odds API.</p>
-<div class="grid"><select id="league" onchange="localStorage.setItem('oracleLeague2',this.value)" style="padding:12px"><option value="both"${(localStorage.getItem("oracleLeague2")||"both")==="both"?" selected":""}>NBA + NFL</option><option value="basketball_nba"${localStorage.getItem("oracleLeague2")==="basketball_nba"?" selected":""}>NBA</option><option value="americanfootball_nfl"${localStorage.getItem("oracleLeague2")==="americanfootball_nfl"?" selected":""}>NFL</option></select>
-<select id="scope" onchange="localStorage.setItem('oracleScope',this.value)" style="padding:12px"><option value="core"${(localStorage.getItem("oracleScope")||"core")==="core"?" selected":""}>Core props</option><option value="all"${localStorage.getItem("oracleScope")==="all"?" selected":""}>ALL prop types</option><option value="team"${localStorage.getItem("oracleScope")==="team"?" selected":""}>Team only</option></select></div>
-<p class="muted"><b>Two sources, never mixed up:</b> below are <b>book lines</b> from The Odds API (FanDuel/DraftKings/etc. prices). Below, <b>Our Lines</b> generates <b>our own lines from ESPN stats</b> — free, no key, labeled OUR LINE, with our fair odds only (no book price); the same lines also build cards in Parlays.</p>
-<p class="muted">Auto-live: props load automatically on open (NBA + NFL, first 3 games each = up to 6 games for 3/4/5-leg cards) and refresh every 60 min while open to protect your free 500-credit quota (pauses if quota runs low; manual Load anytime). News + injuries refresh every 5 min on every tab, Last 10 re-grades after each props refresh, and Parlays rebuild from the newest data. Pause anytime in the LIVE bar up top.</p>
-<p><button class="act" onclick="loadReal()">Load real props</button></p>
-<p class="muted">${esc(realState.status)} ${esc(realState.quota)}</p>
-<p><button class="act" onclick="checkLast10()">Check last 10 hit rates (ESPN)</button></p>
-<p class="muted">${esc(L10.status)}</p>
-<p><button class="act" onclick="ensureInjuries(true)">Check injuries + news (ESPN)</button></p>
-<p class="muted">${esc(injStatusText())}</p></section>
-${ourSummaryHtml()}
-${last10SummaryHtml()}
-<section class="card"><h3>Loaded boards</h3><div class="grid"><select onchange="localStorage.setItem('oracleBoardFilter',this.value);render()" style="padding:12px" aria-label="Board league filter"><option value="all"${(localStorage.getItem("oracleBoardFilter")||"all")==="all"?" selected":""}>NBA + NFL boards</option><option value="basketball_nba"${localStorage.getItem("oracleBoardFilter")==="basketball_nba"?" selected":""}>NBA boards only</option><option value="americanfootball_nfl"${localStorage.getItem("oracleBoardFilter")==="americanfootball_nfl"?" selected":""}>NFL boards only</option></select></div><p class="muted">${realState.rows.filter(r=>{const f=localStorage.getItem("oracleBoardFilter")||"all";return f==="all"||r.sport===f}).length} of ${realState.rows.length} loaded real market boards shown.</p></section>
-${realState.rows.filter(r=>{const f=localStorage.getItem("oracleBoardFilter")||"all";return f==="all"||r.sport===f}).map(r=>`<section class="card"><h3>${esc(r.game)}</h3><p class="muted">${esc(r.when)} · ${esc(r.book)} · ${esc(r.market)}</p>${r.outcomes.map(o=>`<div class="leg"><div class="row"><b>${esc(o.description||o.name)}</b><span>${fmt(o.price)}</span></div><div class="muted">${esc(o.name)}${o.point!=null?" "+o.point:""}</div></div>`).join("")}</section>`).join("")}`}
-function saveKey(){localStorage.setItem("oracleOddsKey",document.getElementById("oddsKey").value.trim());realState.status="Key saved on this device — loading live props…";render();loadReal()}
-async function loadReal(auto){if(realState.loading)return;const key=localStorage.getItem("oracleOddsKey");if(!key){if(!auto){realState.status="Paste + save your free key first.";render()}return}
-const leagueSel=(document.getElementById("league")||{}).value||localStorage.getItem("oracleLeague2")||"both";
-const scope=(document.getElementById("scope")||{}).value||localStorage.getItem("oracleScope")||"core";
-localStorage.setItem("oracleLeague2",leagueSel);localStorage.setItem("oracleScope",scope);
-const sports=leagueSel==="both"?["basketball_nba","americanfootball_nfl"]:[leagueSel];
-realState.loading=true;realState.rows=[];
-realState.status=(auto?"Auto-refreshing":"Loading")+" NBA/NFL games…";render();
-try{
- for(const sport of sports){
-  const player=sport.includes("nba")?NBA_MARKETS:NFL_MARKETS;
-  // Core = main player props + main team markets, so Parlays can mix player+team legs.
-  const markets=scope==="team"?TEAM_MARKETS:scope==="all"?[...player,...TEAM_MARKETS]:[...player.slice(0,12),"h2h","spreads","totals","team_totals"];
-  const er=await fetch(`https://api.the-odds-api.com/v4/sports/${sport}/events?apiKey=${encodeURIComponent(key)}`);
-  if(!er.ok)throw new Error("Events "+er.status+" — check key/quota");
-  const events=(await er.json()).slice(0,3); // 3 games/league; Both = up to 6 games, enough for 5-leg
-  for(const ev of events){
-   for(let i=0;i<markets.length;i+=15){const chunk=markets.slice(i,i+15).join(",");
-    const r=await fetch(`https://api.the-odds-api.com/v4/sports/${sport}/events/${ev.id}/odds?apiKey=${encodeURIComponent(key)}&regions=us&markets=${chunk}&oddsFormat=american`);
-    realState.quota="Quota remaining: "+(r.headers.get("x-requests-remaining")||"?");
-    if(!r.ok)continue;const d=await r.json();
-    (d.bookmakers||[]).forEach(b=>b.markets.forEach(m=>realState.rows.push({sport,away:d.away_team,home:d.home_team,commence:d.commence_time,game:`${d.away_team} @ ${d.home_team}`,when:new Date(d.commence_time).toLocaleString(),book:b.title,market:m.key,outcomes:m.outcomes})));
-    realState.status=`Loaded ${realState.rows.length} market boards…`;if(tab==="Real Props"||tab==="Parlays")render();
-   }}}
-realState.loadedAt=Date.now();
-mvRecordSnapshot(); // line-movement history + CLV close tracking
-const games=new Set(realState.rows.map(r=>r.game)).size;
-realState.status=realState.rows.length?`Loaded ${realState.rows.length} real market boards · ${games} games · updated ${new Date(realState.loadedAt).toLocaleTimeString()} · auto-refresh on. Reference only.`:"No props returned yet for these games/books.";
-}catch(e){realState.status="Failed: "+e.message}realState.loading=false;render();
-if(realState.rows.length){ensureInjuries();checkLast10()}}
-
+function boardHtml(){return ourLinesHtml()}
 
 // ---- Last-10 hit rates (ESPN game logs / team schedules; honest, never invented) ----
 // A hit is graded against the exact line shown: Over = value > line, Under = value < line,
 // equal = push (shown separately). Fewer than 10 logged games shows x/n, never x/10.
 // Markets ESPN game logs cannot grade (1st-quarter, first basket, fantasy scoring, halves)
 // are listed as unavailable with the reason — no estimate is substituted.
-const L10={status:"Load real props first, then tap “Check last 10”.",results:[],unavailable:[],checked:0,total:0,running:false,loadedAt:0};
 const L10_CACHE=new Map();
 const L10_LEAGUE={basketball_nba:{sport:"basketball",league:"nba",label:"NBA"},americanfootball_nfl:{sport:"football",league:"nfl",label:"NFL"}};
 // market key (suffix _alternate stripped) -> stat extractor over a parsed game-log row.
@@ -334,190 +281,17 @@ function l10StatValue(def,g){
  if(def.att){for(const k of def.att){const a=l10Att(g.stats[k]);if(a!=null)return a}}
  return l10Val(g,def.vars||[])}
 const L10_UNSUPPORTED=/_q[1-4]|_h[12]|first_basket|first_team_basket|method_of|fantasy|player_1st_td|player_last_td/;
-function l10Candidates(){
- const seen=new Map();
- for(const r of realState.rows){
-  const base=r.market.replace(/_alternate$/,"");
-  for(const o of r.outcomes){
-   const isPlayer=base.startsWith("player_");
-   const name=isPlayer?(o.description||""):base==="team_totals"?(o.description||""):base==="totals"?"Game total":o.name;
-   if(!name||o.price==null)continue;
-   const side=/^(over|under|yes|no)$/i.test(o.name||"")?o.name:(isPlayer?null:"team");
-   if(isPlayer&&!side)continue;
-   if(!isPlayer&&!/^(h2h|spreads|totals|team_totals)$/.test(base))continue;
-   const key=[r.sport,r.game,base,name,side,o.point].join("|");
-   // Opposite side in the SAME book/market, for juice-stripped (no-vig) fair.
-   const opp=r.outcomes.find(x=>x!==o&&x.price!=null&&(
-    isPlayer?(x.description===o.description&&x.point===o.point&&/^(over|under|yes|no)$/i.test(x.name||"")&&String(x.name).toLowerCase()!==String(o.name).toLowerCase())
-    :base==="totals"?(x.point===o.point&&x.name!==o.name)
-    :base==="team_totals"?(x.description===o.description&&x.point===o.point&&x.name!==o.name)
-    :x.name!==o.name));
-   const cand={sport:r.sport,game:r.game,commence:r.commence,market:r.market,base,name,side,point:o.point,price:o.price,book:r.book,away:r.away,home:r.home,offers:[{book:r.book,price:o.price}],
-    pairOffers:opp?[{book:r.book,price:o.price,oppPrice:opp.price}]:[]};
-   const prev=seen.get(key);
-   if(!prev)seen.set(key,cand);
-   else{ // identical line at another book: keep every offer, best price leads
-    if(!prev.offers.some(x=>x.book===r.book&&x.price===o.price))prev.offers.push({book:r.book,price:o.price});
-    for(const pr of cand.pairOffers)if(!prev.pairOffers.some(x=>x.book===pr.book&&x.price===pr.price&&x.oppPrice===pr.oppPrice))prev.pairOffers.push(pr);
-    prev.offers.sort((a,b)=>b.price-a.price);
-    if(o.price>prev.price){prev.price=o.price;prev.book=r.book}
-   }
-  }}
- // Core (non-alternate) first so the check cap keeps the main lines.
- return [...seen.values()].sort((a,b)=>(a.market.includes("alternate")?1:0)-(b.market.includes("alternate")?1:0));
-}
-async function l10Fetch(url,maxAgeMs,force){
- const hit=L10_CACHE.get(url);if(!force&&hit&&Date.now()-hit.t<(maxAgeMs||6*3600*1000))return hit.d;
- try{const saved=JSON.parse(localStorage.getItem("oracleL10:"+url)||"null");
-  if(!force&&saved&&Date.now()-saved.t<(maxAgeMs||6*3600*1000)){L10_CACHE.set(url,saved);return saved.d}}catch(e){}
- const r=await fetch(url);if(!r.ok)throw new Error("ESPN "+r.status);
- const d=await r.json();L10_CACHE.set(url,{t:Date.now(),d});
- try{localStorage.setItem("oracleL10:"+url,JSON.stringify({t:Date.now(),d}))}catch(e){}
- return d}
-async function l10PlayerGames(sportKey,player,force){
- const lg=L10_LEAGUE[sportKey];if(!lg)throw new Error("league not supported");
- const s=await l10Fetch(`https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(player)}&limit=5`,6*3600*1000,force);
- const items=[...(s.results||[]).flatMap(x=>x.contents||[]),...(s.results||[])];
- const norm=x=>String(x||"").toLowerCase().replace(/[^a-z ]/g,"").trim();
- const hit=items.find(it=>norm(it.displayName||it.name)===norm(player)&&String(it.uid||"").includes("~a:"))
-   ||items.find(it=>String(it.uid||"").includes("~a:")&&(it.link?.web?.href||it.href||"").includes("/"+lg.league+"/"));
- if(!hit)throw new Error("player not found on ESPN");
- const id=String(hit.uid).match(/~a:(\d+)/)[1];
- return l10PlayerGamesById(sportKey,id,force);
-}
-async function l10PlayerGamesById(sportKey,id,force){
- const lg=L10_LEAGUE[sportKey];if(!lg)throw new Error("league not supported");
- const log=await l10Fetch(`https://site.web.api.espn.com/apis/common/v3/sports/${lg.sport}/${lg.league}/athletes/${id}/gamelog`,6*3600*1000,force);
- const names=log.names||log.labels||[];
- const events=log.events||{};
- const games=[];
- for(const st of log.seasonTypes||[])for(const cat of st.categories||[])for(const e of cat.events||[]){
-  const meta=Array.isArray(events)?events.find(x=>String(x.id)===String(e.eventId)):(events[e.eventId]||{});
-  const stats={};names.forEach((n,i)=>stats[n]=(e.stats||[])[i]);
-  games.push({date:meta.gameDate||e.gameDate||"",opp:meta.opponent?.abbreviation||"",oppName:meta.opponent?.displayName||"",home:meta.homeAway==="home"||meta.atVs==="vs"?true:meta.homeAway==="away"||meta.atVs==="@"?false:null,stats});
- }
- return games.filter(g=>g.date).sort((a,b)=>new Date(b.date)-new Date(a.date));
-}
-async function l10TeamGames(sportKey,team,force){
- const lg=L10_LEAGUE[sportKey];if(!lg)throw new Error("league not supported");
- const list=await l10Fetch(`https://site.api.espn.com/apis/site/v2/sports/${lg.sport}/${lg.league}/teams`,6*3600*1000,force);
- const teams=(list.sports?.[0]?.leagues?.[0]?.teams||[]).map(x=>x.team||x);
- const norm=x=>String(x||"").toLowerCase().replace(/[^a-z ]/g,"").trim();
- const t=teams.find(x=>norm(x.displayName)===norm(team));
- if(!t)throw new Error("team not found on ESPN");
- const sched=await l10Fetch(`https://site.api.espn.com/apis/site/v2/sports/${lg.sport}/${lg.league}/teams/${t.id}/schedule`,6*3600*1000,force);
- const games=[];
- for(const ev of sched.events||[]){
-  const comp=ev.competitions?.[0];if(!comp)continue;
-  const me=comp.competitors?.find(c=>String(c.team?.id)===String(t.id));
-  const opp=comp.competitors?.find(c=>String(c.team?.id)!==String(t.id));
-  const my=parseFloat(me?.score?.value??me?.score),op=parseFloat(opp?.score?.value??opp?.score);
-  if(!isFinite(my)||!isFinite(op))continue;
-  games.push({date:ev.date,opp:opp?.team?.abbreviation||"",oppName:opp?.team?.displayName||"",home:me?.homeAway==="home"?true:me?.homeAway==="away"?false:null,my,oppScore:op,total:my+op,margin:my-op,done:comp.status?.type?.completed===true||comp.status?.type?.state==="post"});
- }
- return games.sort((a,b)=>new Date(b.date)-new Date(a.date));
-}
-function l10Grade(cand,values){
- // values: [{date,opp,value}] newest first, already cut to last 10 played before the prop game.
- const vals=values.filter(v=>v.value!=null);
- if(!vals.length)return null;
- let hits=0,pushes=0;
- const marks=vals.map(v=>{
-  let hit;
-  if(cand.base==="h2h")hit=v.value>0;
-  else if(cand.base==="spreads")hit=v.value+cand.point>0;
-  else if(/^(yes|no)$/i.test(cand.side))hit=cand.side.toLowerCase()==="yes"?v.value>=1:v.value<1;
-  else hit=cand.side.toLowerCase()==="over"?v.value>cand.point:v.value<cand.point;
-  const push=cand.point!=null&&v.value===cand.point&&!/^(yes|no)$/i.test(cand.side)&&cand.base!=="h2h";
-  if(push)pushes++;else if(hit)hits++;
-  return{...v,hit,push};
- });
- return{...cand,hits,pushes,n:vals.length,rate:hits/vals.length,
-  avg:vals.reduce((a,v)=>a+v.value,0)/vals.length,marks};
-}
-async function checkLast10(){
- if(L10.running)return;
- const all=l10Candidates();
- if(!all.length){L10.status="No real props loaded yet — load props in the Real Props tab first.";render();return}
- const CAP=300,cands=all.slice(0,CAP);
- L10.running=true;L10.results=[];L10.unavailable=[];L10.checked=0;L10.total=cands.length;
- L10.status=`Checking last 10 on ESPN for ${cands.length} lines${all.length>CAP?` (capped from ${all.length} identical-line-deduped lines; core lines first)`:""}…`;
- render();
- const playerCache=new Map(),teamCache=new Map();
- const getPlayer=(s,n)=>{const k=s+"|"+n;if(!playerCache.has(k))playerCache.set(k,l10PlayerGames(s,n).catch(e=>({error:e.message})));return playerCache.get(k)};
- const getTeam=(s,n)=>{const k=s+"|"+n;if(!teamCache.has(k))teamCache.set(k,l10TeamGames(s,n).catch(e=>({error:e.message})));return teamCache.get(k)};
- let i=0;
- async function worker(){
-  while(i<cands.length){
-   const c=cands[i++];
-   try{
-    if(L10_UNSUPPORTED.test(c.market)||(c.sport.includes("nfl")&&c.base==="player_assists"))throw new Error("ESPN game log can't grade this market type");
-    const before=g=>!c.commence||new Date(g.date)<new Date(c.commence);
-    let graded=null;
-    if(c.base.startsWith("player_")){
-     const def=L10_STATS[c.base];if(!def)throw new Error("no ESPN game-log stat mapped for this market");
-     const games=await getPlayer(c.sport,c.name);if(games.error)throw new Error(games.error);
-     const played=games.filter(before).filter(g=>{const m=l10Val(g,["minutes","avgMinutes"]);return m==null||m>0}).slice(0,10);
-     graded=l10Grade(c,played.map(g=>({date:g.date,opp:g.opp,home:g.home,value:l10StatValue(def,g)})));
-     if(graded)graded.statLabel=def.label;
-    }else{
-     const teamName=c.base==="totals"?(c.away||c.name):c.name;
-     const games=await getTeam(c.sport,teamName);if(games.error)throw new Error(games.error);
-     const last=games.filter(before).slice(0,10);
-     const pick=g=>c.base==="h2h"?g.margin:c.base==="spreads"?g.margin:c.base==="totals"?g.total:g.my;
-     graded=l10Grade(c,last.map(g=>({date:g.date,opp:g.opp,home:g.home,value:pick(g)})));
-     if(graded)graded.statLabel=c.base==="h2h"?"win margin":c.base==="spreads"?"margin (cover = margin + spread > 0)":c.base==="totals"?"combined points":"team points";
-    }
-    if(!graded)throw new Error("no graded games in ESPN log");
-    L10.results.push(graded);
-   }catch(e){L10.unavailable.push({...c,reason:e.message})}
-   L10.checked++;
-   if(L10.checked%10===0){L10.status=`Checking last 10… ${L10.checked}/${L10.total}`;if(tab==="Last 10"||tab==="Real Props"||tab==="Parlays")render()}
-  }}
- await Promise.all([worker(),worker(),worker(),worker()]);
- L10.results.sort((a,b)=>b.rate-a.rate||b.hits-a.hits||b.n-a.n);
- L10.running=false;L10.loadedAt=Date.now();
- ensureInjuries();
- L10.status=`Checked ${L10.total} lines · ${L10.results.length} graded from ESPN logs · ${L10.unavailable.length} unavailable (listed, never guessed). Past 10 games only — not a prediction.`;
- render();
-}
 function l10LineLabel(r){
  if(r.base==="h2h")return `${r.name} to win`;
  if(r.base==="spreads")return `${r.name} ${r.point>0?"+":""}${r.point}`;
  if(/^(yes|no)$/i.test(r.side))return `${r.name} ${r.statLabel}: ${r.side}`;
  return `${r.name} ${r.side} ${r.point} ${r.statLabel}`;
 }
-function l10Row(r){
- const inj=injLegAssessment(r);
- const dots=r.marks.map(m=>`<span title="${esc(m.date.slice(0,10))} vs ${esc(m.opp)}: ${m.value}" style="color:${m.push?"#cbb27a":m.hit?"#9ed6a3":"#ff9da8"}">${m.push?"◐":"●"}</span>`).join(" ");
- return `<div class="leg"><div class="row"><b>${esc(l10LineLabel(r))}</b><span class="badge">${r.hits}/${r.n} last ${r.n}</span></div>
- ${inj.flags.length?`<div>${inj.flags.map(f=>`<span class="badge ${f.level==="out"||f.level==="doubtful"?"out":f.level==="ok"?"ok":"warn"}">${esc(f.label)}</span>`).join(" ")}</div>`:""}
- <div class="muted">${Math.round(r.rate*100)}% hit${r.pushes?` · ${r.pushes} push`:""} · avg ${r.avg.toFixed(1)} · ${fmt(r.price)} at ${esc(r.book)} · ${esc(r.game)}<br>
- ${dots}<br>Values (newest first): ${r.marks.map(m=>m.value).join(", ")}</div></div>`;
-}
-function last10Html(){
- const top=L10.results.slice(0,60);
- return `<section class="card"><h2>Last 10 — hit rate by prop</h2>
- <p class="muted">Every loaded line graded against the player's/team's last 10 played games on ESPN, at the exact line shown. Example read: “Over 24.5 points · 10/10 last 10” means the player cleared 24.5 in all 10. Identical lines across books are deduped to the best price. Fewer than 10 logged games shows x/n. Pushes are separate. This is history, not a prediction — a 10/10 can still miss tonight.</p>
- <p><button class="act" onclick="checkLast10()">${L10.running?"Checking…":"Check last 10 (ESPN)"}</button></p>
- <p class="muted">${esc(L10.status)}</p></section>
- ${top.length?`<section class="card"><h3>Best last-10 rates (${top.length} of ${L10.results.length} graded)</h3>${top.map(l10Row).join("")}</section>`:""}
- ${L10.unavailable.length?`<section class="card"><h3>Unavailable — not guessed (${L10.unavailable.length})</h3>
- <p class="muted">${[...new Set(L10.unavailable.map(u=>u.reason))].map(r=>`${esc(r)}: ${L10.unavailable.filter(u=>u.reason===r).length}`).join("<br>")}</p>
- ${L10.unavailable.slice(0,20).map(u=>`<div class="leg"><b>${esc(u.name)}</b> <span class="muted">${esc(u.market)} — ${esc(u.reason)}</span></div>`).join("")}</section>`:""}`;
-}
-function last10SummaryHtml(){
- if(!L10.results.length)return "";
- return `<section class="card"><h3>Last 10 — top hit rates</h3>${L10.results.slice(0,10).map(l10Row).join("")}
- <p class="muted">Full list in the Last 10 tab. History only, not a prediction.</p></section>`;
-}
-
-
-// ---- Our Lines: ESPN-generated props (free, no key, NOT book lines) ----
+// ---- ESPN Lines: generated props (free, no key, NOT book lines) ----
 // Lines are generated from each player/team's last 10 ESPN games: line sits at
 // the median (rounded to a .5), fair odds come from the shrunk last-10 hit rate.
 // There is NO book price here — never present these as FanDuel/DraftKings lines.
-const OUR={status:"Our Lines auto-load from ESPN (free, no key).",results:[],games:[],unavailable:[],running:false,loadedAt:0,attemptedAt:0,league:"all",showAll:false,teamForm:{}};
+const OUR={status:"ESPN lines auto-load on open.",results:[],games:[],unavailable:[],running:false,loadedAt:0,attemptedAt:0,league:"all",showAll:false,teamForm:{}};
 const OUR_STATS={
  basketball_nba:[
   {base:"player_points",minAvg:8},{base:"player_rebounds",minAvg:3},
@@ -591,7 +365,7 @@ async function ourTeamPlayers(sportKey,teamId,leaderIds){
 }
 async function loadOurLines(auto){
  if(OUR.running)return;OUR.running=true;OUR.attemptedAt=Date.now();OUR.results=[];OUR.unavailable=[];OUR.games=[];OUR.teamForm={};
- OUR.status="Generating our lines from ESPN stats (scoreboard → rosters → last-10 game logs)…";
+ OUR.status="Generating ESPN lines (scoreboard → rosters → last-10 game logs)…";
  if(tab==="Real Props"||tab==="Parlays")render();
  try{
   const sports=["basketball_nba","americanfootball_nfl"];
@@ -611,7 +385,7 @@ async function loadOurLines(auto){
        const gen=ourLineFromValues(last.map(x=>x.my));
        if(gen)OUR.results.push({source:"espn-our",sport,game:g.game,commence:g.commence,away:g.away,home:g.home,
         base:"team_totals",market:"team_totals",name:team,side:"Over",point:gen.line,price:gen.fair,
-        book:"OUR LINE (ESPN-generated)",statLabel:"team points",...gen,
+        book:"ESPN LINE",statLabel:"team points",...gen,
         marks:last.map(x=>({date:x.date,opp:x.opp,home:x.home,value:x.my,hit:x.my>gen.line,push:false}))});
       }catch(e){OUR.unavailable.push({name:team,reason:e.message})}
      }
@@ -621,7 +395,7 @@ async function loadOurLines(auto){
       const gen=ourLineFromValues(last.map(x=>x.total));
       if(gen)OUR.results.push({source:"espn-our",sport,game:g.game,commence:g.commence,away:g.away,home:g.home,
        base:"totals",market:"totals",name:"Game total",side:"Over",point:gen.line,price:gen.fair,
-       book:"OUR LINE (ESPN-generated)",statLabel:"combined points (home team's last 10)",...gen,
+       book:"ESPN LINE",statLabel:"combined points (home team's last 10)",...gen,
        marks:last.map(x=>({date:x.date,opp:x.opp,home:x.home,value:x.total,hit:x.total>gen.line,push:false}))});
      }catch(e){OUR.unavailable.push({name:g.game+" total",reason:e.message})}
     });
@@ -641,7 +415,7 @@ async function loadOurLines(auto){
        if(!gen||gen.avg<def.minAvg)continue;
        OUR.results.push({source:"espn-our",sport,game:g.game,commence:g.commence,away:g.away,home:g.home,team:teamName,
         base:def.base,market:def.base,name:pl.name,pos:pl.pos,side:"Over",point:gen.line,price:gen.fair,
-        book:"OUR LINE (ESPN-generated)",statLabel:stat.label,...gen,
+        book:"ESPN LINE",statLabel:stat.label,...gen,
         marks:played.map(x=>{const v=l10StatValue(stat,x);return{date:x.date,opp:x.opp,home:x.home,value:v,hit:v!=null&&v>gen.line,push:false}}).filter(m=>m.value!=null)});
       }
      });
@@ -653,40 +427,34 @@ async function loadOurLines(auto){
   OUR.results.sort((a,b)=>b.rate-a.rate||b.hits-a.hits||b.avg-a.avg);
   OUR.loadedAt=Date.now();
   OUR.status=OUR.results.length
-   ?`Generated ${OUR.results.length} OUR LINES from ESPN last-10 stats · ${OUR.games.length} upcoming games · updated ${new Date(OUR.loadedAt).toLocaleTimeString()}. Our lines only — no book price.`
+   ?`Generated ${OUR.results.length} ESPN lines from last-10 stats · ${OUR.games.length} upcoming games · updated ${new Date(OUR.loadedAt).toLocaleTimeString()}.`
    :"ESPN generated no lines right now (no upcoming games/logs found) — nothing guessed. Tap Refresh to retry.";
- }catch(e){OUR.status="Our Lines failed: "+e.message+" — nothing guessed."}
+ }catch(e){OUR.status="ESPN lines failed: "+e.message+" — nothing guessed."}
  OUR.running=false;ensureInjuries();render();
 }
 function ourRow(r){
  const inj=injLegAssessment(r);
  const dots=r.marks.map(m=>`<span title="${esc(String(m.date).slice(0,10))} vs ${esc(m.opp)}: ${m.value}" style="color:${m.hit?"#9ed6a3":"#ff9da8"}">●</span>`).join(" ");
- return `<div class="leg"><div class="row"><b>${esc(l10LineLabel(r))}</b><span class="badge ok">OUR LINE ${r.point}</span></div>
+ return `<div class="leg"><div class="row"><b>${esc(l10LineLabel(r))}</b><span class="badge ok">ESPN LINE ${r.point}</span></div>
  ${inj.flags.length?`<div>${inj.flags.map(f=>`<span class="badge ${f.level==="out"||f.level==="doubtful"?"out":f.level==="ok"?"ok":"warn"}">${esc(f.label)}</span>`).join(" ")}</div>`:""}
- <div class="muted"><b>OUR LINE — generated from ESPN stats, not a book line.</b> Over ${r.point} hit ${r.hits}/${r.n} last ${r.n} (${Math.round(r.rate*100)}%) · avg ${r.avg.toFixed(1)} · median ${r.median} · our fair ${fmt(r.fair)} (${pct(r.prob)} shrunk) · ${esc(r.game)}<br>
+ <div class="muted"><b>ESPN line</b> (last-10 median, not a book line). Over ${r.point} hit ${r.hits}/${r.n} last ${r.n} (${Math.round(r.rate*100)}%) · avg ${r.avg.toFixed(1)} · median ${r.median} · our fair ${fmt(r.fair)} (${pct(r.prob)} shrunk) · ${esc(r.game)}<br>
  ${dots}<br>Values (newest first): ${r.marks.map(m=>m.value).join(", ")}</div></div>`;
 }
 function ourLinesHtml(){
  const list=OUR.results.filter(r=>OUR.league==="all"||r.sport.includes(OUR.league));
- return `<section class="card"><h2>Our Lines — generated from ESPN stats</h2>
- <p class="muted"><b>These are OUR lines, not book lines.</b> Free from ESPN (no key, no quota): upcoming NBA/NFL games → rosters → each player's/team's last 10 games. The line sits at the last-10 median (rounded to .5); our fair odds come from the shrunk hit rate. FanDuel/DraftKings prices live in Real Props via The Odds API — compare the two, never confuse them. History only, not a prediction, not a wager.</p>
+ return `<section class="card"><h2>Board — ESPN lines</h2>
+ <p class="muted">Upcoming NBA/NFL games → rosters → each player/team's last 10 ESPN games. Line = last-10 median (rounded to .5); fair odds = shrunk hit rate. <b>These are our ESPN-generated lines, not book prices.</b> History only, not a prediction, not a wager. Auto-refreshes every 30 min while open.</p>
  <div class="grid"><select onchange="OUR.league=this.value;render()" style="padding:12px" aria-label="League">
   <option value="all"${OUR.league==="all"?" selected":""}>NBA + NFL</option>
   <option value="nba"${OUR.league==="nba"?" selected":""}>NBA only</option>
   <option value="nfl"${OUR.league==="nfl"?" selected":""}>NFL only</option></select>
- <button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Refresh our lines (ESPN)"}</button></div>
- <p class="muted">${esc(OUR.status)}${OUR.unavailable.length?` · ${OUR.unavailable.length} unavailable (listed below, never guessed)`:""}</p></section>
- ${list.length?`<section class="card"><h3>Our lines (${Math.min(list.length,80)} of ${list.length}, best last-10 hit rate first)</h3>${list.slice(0,80).map(ourRow).join("")}</section>`
-  :`<section class="card"><p class="muted">${OUR.running?"Generating from ESPN…":"No our-lines yet — tap Refresh. If ESPN is unreachable this stays honestly empty."}</p></section>`}
+ <button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Refresh ESPN lines"}</button></div>
+ <p class="muted">${esc(OUR.status)}${OUR.unavailable.length?` · ${OUR.unavailable.length} unavailable (never guessed)`:""}</p>
+ <p class="muted">${esc(injStatusText())}</p></section>
+ ${list.length?`<section class="card"><h3>ESPN lines (${Math.min(list.length,80)} of ${list.length}, best last-10 hit rate first)</h3>${list.slice(0,80).map(ourRow).join("")}</section>`
+  :`<section class="card"><p class="muted">${OUR.running?"Generating from ESPN…":"No ESPN lines yet — tap Refresh. If ESPN is unreachable this stays honestly empty."}</p></section>`}
  ${OUR.unavailable.length?`<section class="card"><h3>Unavailable — not guessed (${OUR.unavailable.length})</h3>
  <p class="muted">${[...new Set(OUR.unavailable.map(u=>u.reason))].map(r=>`${esc(r)}: ${OUR.unavailable.filter(u=>u.reason===r).length}`).join("<br>")}</p></section>`:""}`;
-}
-function ourSummaryHtml(){
- if(!OUR.results.length)return `<section class="card"><h3>Our Lines (ESPN-generated)</h3>
- <p class="muted">Free lines generated from ESPN last-10 stats — no key, no quota, labeled OUR LINE (not book prices). ${esc(OUR.status)}</p>
- <p><button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Generate our lines (ESPN)"}</button></p></section>`;
- return `<section class="card"><h3>Our Lines — top ESPN-generated (not book lines)</h3>${OUR.results.slice(0,5).map(ourRow).join("")}
- <p><button class="act" aria-expanded="${!!OUR.showAll}" onclick="OUR.showAll=!OUR.showAll;render()">${OUR.showAll?"Hide all our lines":`All ${OUR.results.length} our lines`}</button></p></section>${OUR.showAll?ourLinesHtml():""}`;
 }
 // Our-lines cards: best adjusted chance, one leg per game. No book price exists,
 // so these are always NO BET — there is no price to beat.
@@ -712,83 +480,84 @@ function ourBest(n,pool){
  return (mixed.length?mixed:all).sort((a,b)=>b.modelP-a.modelP)[0]||null;
 }
 function ourCardHtml(c,n,tags){
- if(!c)return `<section class="card"><h3>Our-lines ${n}-leg</h3><p class="muted">Not enough eligible our-lines legs (need ${n} different games after injury exclusions).</p></section>`;
- const save=pickCardSaveObj("our",`Our-lines ${n}-leg`,c.legs,c.modelP,c.fair,tags);pickSave([save]);
+ if(!c)return `<section class="card"><h3>Best ${n}-leg</h3><p class="muted">Not enough eligible ESPN-line legs (need ${n} different games after injury exclusions).</p></section>`;
+ const save=pickCardSaveObj("our",`Best ${n}-leg`,c.legs,c.modelP,c.fair,tags);pickSave([save]);
  return `<article class="pickcard"><div class="picktop"><span class="pickkind">👁️ Eye Pick · ${n}-leg parlay · ESPN-generated</span>
  <span>${tags.map(t=>`<span class="picktag ${t==="LONG SHOT"?"long":t==="OUR LINE"?"our":""}">${t}</span>`).join(" ")}</span></div>
- <div class="picktitle">Our-lines ${n}-leg</div>
+ <div class="picktitle">Best ${n}-leg on this board</div>
  <div class="muted">${c.players} player · ${c.teams} team · one leg per game · ${esc(pickTiming(save.commence))}</div>
  ${pickStampHtml(save.sig)}
  <div class="pickchance"><span class="num">${Math.round(c.modelP*100)}%</span><span class="lbl">combined adjusted chance<br>loses ~${((1-c.modelP)*10).toFixed(1)} of 10</span></div>
  ${pickRiskHtml(c.modelP)}
- <div class="pricechips"><div class="pricechip best"><b>${fmt(c.fair)}</b><span>Our fair · OUR LINES</span></div></div>
+ <div class="pricechips"><div class="pricechip best"><b>${fmt(c.fair)}</b><span>Fair odds · ESPN lines</span></div><div class="pricechip"><b>${pickDecimal(c.fair).toFixed(2)}x</b><span>Paper payout at fair</span></div></div>
  <div class="pickmeta"><div><b>${fmt(pickMaxOdds(c.modelP))}</b><span>Most worth paying</span></div>
- <div><b>NO BET</b><span>No book price</span></div></div>
+ <div><b>PAPER ONLY</b><span>No book price</span></div></div>
  ${c.legs.map(l=>pickLegLineHtml(l,true)).join("")}
- <p class="muted">OUR LINES only (ESPN last-10 medians, injury-downgraded). No book price exists, so no edge is claimed — if a book offers better than “most worth paying”, that is the comparison.</p></article>`;
+ <p class="muted">ESPN last-10 medians, injury/context-adjusted. Best chance for the payout on this board — no book price is claimed, and no parlay is guaranteed money.</p></article>`;
 }
 function ourParlaysHtml(){
- if(!OUR.results.length)return `<section class="card"><h2>Our-lines cards (ESPN-generated)</h2>
- <p class="muted">${OUR.running?"Generating our lines from ESPN…":"Our lines auto-load from ESPN (free, no key) alongside the Odds API book props."} ${esc(OUR.status)}</p>
- <p><button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Generate our lines (ESPN)"}</button></p></section>`;
- const {pool}=ourPool();
- const cards=[2,3,4,5].map(n=>({n,c:ourBest(n,pool)}));
- const safest=cards.filter(x=>x.c).sort((a,b)=>b.c.modelP-a.c.modelP)[0];
- const safestLeg=[...pool].sort((a,b)=>b.adj-a.adj)[0];
- return `<section class="card"><h2>Our-lines Eye Picks (ESPN-generated, alongside book props)</h2>
- <p class="muted">${OUR.results.length} OUR LINES from ESPN last-10 stats across ${OUR.games.length} games — labeled, never book prices, always NO BET (no price to beat). Book-price cards are above.</p>
- <p><button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Refresh our lines (ESPN)"}</button></p></section>
- ${safestLeg?pickSingleHtml(safestLeg,["SAFEST","OUR LINE"],"our"):""}
- ${cards.map(({n,c})=>ourCardHtml(c,n,["OUR LINE",...(safest&&n===safest.n?["SAFEST"]:[]),...(n===5?["LONG SHOT"]:[])])).join("")}`;
+ const head=`<section class="card"><h2>👁️ Picks — Best on this board</h2><div class="boardstrip"><span>Best 3</span><span>Best 4</span><span>Best 5</span><span>Best 2</span></div>`;
+ if(!OUR.results.length)return head+`
+ <p class="muted">${OUR.running?"Generating ESPN lines…":"ESPN lines auto-load on open — no API key needed."} ${esc(OUR.status)}</p>
+ <p class="muted">${esc(injStatusText())}</p>
+ <p><button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Generate ESPN lines"}</button></p></section>`;
+ const {pool,excluded}=ourPool();
+ const cards=[3,4,5,2].map(n=>({n,c:ourBest(n,pool)}));
+ const live=cards.filter(x=>x.c);
+ const safest=live.slice().sort((a,b)=>b.c.modelP-a.c.modelP)[0];
+ const valueOf=c=>c.legs.reduce((a,l)=>a+(l.adj-(l.prob||l.adj)),0);
+ const value=live.slice().sort((a,b)=>valueOf(b.c)-valueOf(a.c))[0];
+ const safestLeg=pool.slice().sort((a,b)=>b.adj-a.adj)[0];
+ const valueLeg=pool.slice().sort((a,b)=>(b.adj-(b.prob||b.adj))-(a.adj-(a.prob||a.adj)))[0];
+ const seen=new Set();const exUniq=excluded.filter(l=>{const k=injNorm(l.name);if(seen.has(k))return false;seen.add(k);return true});
+ const singles=safestLeg&&valueLeg&&pickSig("our",[safestLeg])===pickSig("our",[valueLeg])
+  ?pickSingleHtml(safestLeg,["SAFEST","VALUE"],"our")
+  :(safestLeg?pickSingleHtml(safestLeg,["SAFEST"],"our"):"")+(valueLeg?pickSingleHtml(valueLeg,["VALUE"],"our"):"");
+ return head+`
+ <p class="muted"><b>Best 3/4/5/2 parlays from ESPN lines</b> — player + team legs mixed when available, one leg per game, ranked by combined adjusted chance (last-10 history + injury/news + 🧠 context: matchup, pace proxy, rest, home/away, form, volatility, capped so nothing double-counts). SAFEST = highest chance · VALUE = biggest context/injury-adjusted lift over the raw last-10 rate · LONG SHOT = 5-leg. Pool: ${pool.length} eligible legs · ${OUR.results.length} ESPN lines · ${OUR.games.length} games. Paper only — best odds on this board, never guaranteed money.</p>
+ <p class="muted">${esc(injStatusText())}</p>
+ <p class="muted">🔔 Pre-tip alerts ${alertSettings().on?"ON — "+alertSettings().lead+" min before saved cards start":"off"} · manage in Record.</p>
+ <div class="grid"><button class="act" onclick="loadOurLines()">${OUR.running?"Generating…":"Refresh ESPN lines"}</button>
+ <button class="act" onclick="ensureInjuries(true)">Recheck injuries + news</button></div></section>
+ ${cards.map(({n,c})=>ourCardHtml(c,n,[...(safest&&n===safest.n?["SAFEST"]:[]),...(value&&n===value.n?["VALUE"]:[]),...(n===5?["LONG SHOT"]:[])])) .join("")}
+ ${singles}
+ ${exUniq.length?`<section class="card"><h3>Excluded by injuries/news (${exUniq.length})</h3>
+ ${exUniq.slice(0,20).map(l=>`<div class="leg"><b>${esc(l.name)}</b> <span class="muted">${esc(l.game)}</span><div>${l.flags.map(f=>`<span class="badge out">${esc(f.label)}</span>`).join(" ")}</div></div>`).join("")}</section>`:""}`;
 }
 
 // ---- News tab: ESPN NBA/NFL injuries + headlines (public feed, no key) ----
 // Defensive parsing across ESPN field variants; failures show unavailable, never invented.
-// Injured players who appear on loaded Real Props get flagged so parlays can avoid them.
+// Injured players who appear on ESPN lines get flagged so parlays can avoid them.
 const NEWS={failed:[],status:"Tap Load — or it loads automatically when you open this tab.",injuries:[],articles:[],loadedAt:0,loading:false,league:"all",query:""};
 const NEWS_LEAGUES=[{key:"nba",label:"NBA",sport:"basketball",league:"nba"},{key:"nfl",label:"NFL",sport:"football",league:"nfl"}];
 function openTab(t){tab=t;render();liveTick(true);window.scrollTo({top:0,behavior:"smooth"})}
-// ---- Live engine: every tab auto-updates while the app is open & visible ----
-// Props (Odds API, quota): 60 min (both leagues), pause at low quota.
-// News/Injuries (ESPN, free): 5 min on ALL tabs. Our Lines (ESPN-generated): auto-load + 30 min.
-// Last 10 (ESPN logs, cached): re-grades after each props load + every 30 min.
-// Parlays/Record/Learn recompute on render; clock ticks every second.
-// Hidden/background tab pauses (browsers throttle timers) and catches up on return.
+// ---- Live engine: ESPN lines 30 min, news/injuries 5 min, while open & visible ----
 const LIVE={on:localStorage.getItem("oracleLive")!=="off",lastRender:Date.now()};
-function livePropsMs(){return 60*60*1000} // both leagues per load: 60m protects free quota
-function liveQuotaLow(){const m=/Quota remaining:\s*(\d+)/.exec(realState.quota||"");return m&&+m[1]<=25}
 function liveFmt(t){return t?new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit"}):"—"}
 function liveNextIn(due){const ms=due-Date.now();if(ms<=0)return"now";const m=Math.floor(ms/60000),sec=Math.floor(ms%60000/1000);return m?`in ${m}m ${sec}s`:`in ${sec}s`}
 function toggleLive(){LIVE.on=!LIVE.on;localStorage.setItem("oracleLive",LIVE.on?"on":"off");updateLiveBar();if(LIVE.on)liveTick(true)}
 function updateLiveBar(){
  const el=document.getElementById("liveBar");if(!el)return;
- const hasKey=!!localStorage.getItem("oracleOddsKey");
- const propsDue=(realState.loadedAt||0)+livePropsMs();
- const propsTxt=!hasKey?"Props: save key once, then auto-live"
-  :realState.loading?"Props: refreshing…"
-  :liveQuotaLow()?"Props: auto-paused, quota low ("+esc(realState.quota)+")"
-  :`Props ${liveFmt(realState.loadedAt)} · next ${LIVE.on?liveNextIn(propsDue):"paused"}`;
  el.innerHTML=`<span class="livedot${LIVE.on?"":" paused"}"></span><b>${LIVE.on?"LIVE":"PAUSED"}</b><span>${new Date().toLocaleTimeString()}</span>`+
- `<span>${propsTxt}</span><span>News/Injuries ${liveFmt(NEWS.loadedAt)} · next ${LIVE.on?liveNextIn((NEWS.loadedAt||0)+5*60*1000):"paused"}</span>`+
- `<span>Our Lines ${liveFmt(OUR.loadedAt)}</span><span>Last 10 ${liveFmt(L10.loadedAt)}</span><button onclick="toggleLive()">${LIVE.on?"Pause auto":"Resume auto"}</button>`;
+ `<span>ESPN lines ${liveFmt(OUR.loadedAt)} · next ${LIVE.on?liveNextIn(Math.max(OUR.loadedAt||0,OUR.attemptedAt||0)+30*60*1000):"paused"}</span>`+
+ `<span>News/Injuries ${liveFmt(NEWS.loadedAt)} · next ${LIVE.on?liveNextIn((NEWS.loadedAt||0)+5*60*1000):"paused"}</span>`+
+ `<button onclick="toggleLive()">${LIVE.on?"Pause auto":"Resume auto"}</button>`;
 }
 function liveTyping(){const a=document.activeElement;return a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)}
 function liveTick(force){
  updateLiveBar();
- alertTick(); // pre-tip / steam alerts (opt-in, while app open)
+ alertTick();
  if(document.hidden||!LIVE.on)return;
  const now=Date.now();
  if(now-(NEWS.loadedAt||0)>5*60*1000&&!NEWS.loading)loadNews();
  if(!OUR.running&&now-Math.max(OUR.loadedAt||0,OUR.attemptedAt||0)>30*60*1000)loadOurLines(true);
- if(localStorage.getItem("oracleOddsKey")&&!realState.loading&&!liveQuotaLow()&&now-(realState.loadedAt||0)>livePropsMs())loadReal(true);
- else if(realState.rows.length&&!L10.running&&now-(L10.loadedAt||0)>30*60*1000)checkLast10();
- if((force||now-LIVE.lastRender>30*1000)&&!liveTyping()&&!L10.running){LIVE.lastRender=now;render()}
+ if((force||now-LIVE.lastRender>30*1000)&&!liveTyping()&&!OUR.running){LIVE.lastRender=now;render()}
 }
 setInterval(()=>liveTick(false),1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)liveTick(true)});
 window.addEventListener("online",()=>liveTick(true));
 window.addEventListener("pageshow",()=>liveTick(true));
-function newsPropPlayers(){const set=new Set();for(const r of realState.rows)for(const o of r.outcomes)if(o.description)set.add(o.description.toLowerCase());return set}
+function newsPropPlayers(){const set=new Set();for(const r of OUR.results)if(r.name)set.add(r.name.toLowerCase());return set}
 async function loadNews(){
  if(NEWS.loading)return;NEWS.loading=true;NEWS.status="Loading ESPN injuries + headlines…";if(tab==="News"||tab==="Injury Report")render();
  const inj=[],art=[];let errors=0;const failed=[];
@@ -821,7 +590,7 @@ function newsHtml(){
  const art=NEWS.articles.filter(x=>match(x)&&(!q||(x.headline+" "+x.desc).toLowerCase().includes(q)));
  const sevColor=s=>/out|injured reserve|suspend/i.test(s)?"#ff9da8":/doubtful|questionable|day-to-day/i.test(s)?"#f0d47a":"#9ed6a3";
  return `<section class="card"><h2>News — injuries &amp; headlines</h2>
- <p class="muted">Live ESPN injury report + headlines for NBA and NFL. Check here before trusting any prop: a player listed <b>Out</b> should never be a leg, and <b>Questionable/Doubtful</b> means the line can vanish or the minutes can shrink. Players on your loaded Real Props are flagged, and parlays apply this automatically: <b>Out/Doubtful legs are excluded, Questionable/Day-To-Day/Probable and news-risk legs are downgraded</b>, team legs are downgraded by team injury load.</p>
+ <p class="muted">Live ESPN injury report + headlines for NBA and NFL. Check here before trusting any prop: a player listed <b>Out</b> should never be a leg, and <b>Questionable/Doubtful</b> means the line can vanish or the minutes can shrink. Players on your ESPN lines are flagged, and parlays apply this automatically: <b>Out/Doubtful legs are excluded, Questionable/Day-To-Day/Probable and news-risk legs are downgraded</b>, team legs are downgraded by team injury load.</p>
  <div class="grid"><select onchange="NEWS.league=this.value;render()" style="padding:12px">
   <option value="all"${NEWS.league==="all"?" selected":""}>NBA + NFL</option>
   <option value="nba"${NEWS.league==="nba"?" selected":""}>NBA only</option>
@@ -831,7 +600,7 @@ function newsHtml(){
  <p class="muted">${esc(NEWS.status)}</p></section>
  <section class="card"><h3>🏥 Injury report (${inj.length})</h3>
  ${inj.length?inj.slice(0,80).map(x=>`<div class="leg"><div class="row"><b>${esc(x.player)}${x.pos?" · "+esc(x.pos):""}</b><span class="badge" style="color:${sevColor(x.status)}">${esc(x.status)}</span></div>
- <div class="muted">${esc(x.league)} · ${esc(x.team)}${x.detail?" · "+esc(x.detail):""}${x.ret?" · return "+esc(String(x.ret).slice(0,10)):""}${propPlayers.has(x.player.toLowerCase())?' · <b style="color:#ff9da8">⚠ ON YOUR LOADED PROPS</b>':""}${x.comment?`<br>${esc(x.comment)}`:""}</div></div>`).join(""):'<p class="muted">No injury listings shown — load news first, or clear the search.</p>'}
+ <div class="muted">${esc(x.league)} · ${esc(x.team)}${x.detail?" · "+esc(x.detail):""}${x.ret?" · return "+esc(String(x.ret).slice(0,10)):""}${propPlayers.has(x.player.toLowerCase())?' · <b style="color:#ff9da8">⚠ ON YOUR ESPN LINES</b>':""}${x.comment?`<br>${esc(x.comment)}`:""}</div></div>`).join(""):'<p class="muted">No injury listings shown — load news first, or clear the search.</p>'}
  ${inj.length>80?`<p class="muted">Showing first 80 of ${inj.length} — search to narrow.</p>`:""}</section>
  <section class="card"><h3>📰 Headlines (${art.length})</h3>
  ${art.length?art.slice(0,30).map(a=>`<div class="leg"><b>${a.href?`<a href="${esc(a.href)}" target="_blank" rel="noopener" style="color:var(--gold2)">${esc(a.headline)}</a>`:esc(a.headline)}</b>
@@ -862,13 +631,13 @@ function injFiltered(){
 function injRow(x,propPlayers){
  const g=injGroup(x.status),onProps=propPlayers.has(x.player.toLowerCase());
  return `<div class="leg"><div class="row"><b>${esc(x.player)}${x.pos?" · "+esc(x.pos):""}</b><span class="badge" style="color:${INJ_COLOR[g]}">${esc(x.status)}</span></div>
- <div class="muted">${esc(x.team)}${x.detail?" · "+esc(x.detail):""}${x.ret?" · est. return "+esc(String(x.ret).slice(0,10)):""}${x.date?" · listed "+esc(String(x.date).slice(0,10)):""}${onProps?' · <b style="color:#ff9da8">⚠ ON YOUR LOADED PROPS</b>':""}${x.comment?`<br>${esc(x.comment)}`:""}</div></div>`;
+ <div class="muted">${esc(x.team)}${x.detail?" · "+esc(x.detail):""}${x.ret?" · est. return "+esc(String(x.ret).slice(0,10)):""}${x.date?" · listed "+esc(String(x.date).slice(0,10)):""}${onProps?' · <b style="color:#ff9da8">⚠ ON YOUR ESPN LINES</b>':""}${x.comment?`<br>${esc(x.comment)}`:""}</div></div>`;
 }
 function injuryListHtml(){
  const list=injFiltered(),propPlayers=newsPropPlayers(),CAP=120,shown=list.slice(0,CAP);
  if(!NEWS.loadedAt&&!NEWS.loading)return `<section class="card"><p class="muted">Loading the ESPN injury report…</p></section>`;
  if(!NEWS.injuries.length)return `<section class="card"><p class="muted">${NEWS.loading?"Loading…":"ESPN injury feed unavailable right now — nothing guessed. Tap Refresh to retry."}</p></section>`;
- if(!list.length)return `<section class="card"><p class="muted">No listings match these filters${INJ.onlyProps?" (load Real Props first, or turn off “only my loaded props”)":""} — clear the search or widen the filters.</p></section>`;
+ if(!list.length)return `<section class="card"><p class="muted">No listings match these filters${INJ.onlyProps?" (ESPN lines may still be loading, or turn off “only my ESPN lines”)":""} — clear the search or widen the filters.</p></section>`;
  // Group by league + team, worst status first inside each team (feed already severity-sorted).
  const groups=new Map();
  for(const x of shown){const k=x.league+" — "+(x.team||"Team not listed");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)}
@@ -882,14 +651,14 @@ function injuryHtml(){
  const flagged=NEWS.injuries.filter(x=>propPlayers.has(x.player.toLowerCase())).length;
  const sel=(v,cur,label)=>`<option value="${v}"${cur===v?" selected":""}>${label}</option>`;
  return `<section class="card"><h2>🏥 Injury Report — NBA + NFL</h2>
- <p class="muted">Every ESPN injury listing for both leagues, grouped by team, worst status first. <b style="color:#ff9da8">Out / IR</b> = do not use as a leg. <b style="color:#ffb37a">Doubtful</b> = unlikely to play. <b style="color:#f0d47a">Questionable / Day-To-Day</b> = uncertain — minutes and lines can vanish. Players on your loaded Real Props are flagged ⚠.</p>
- <p class="muted">${NEWS.injuries.length?`<b>${NEWS.injuries.length} listings</b> · NBA ${nba} · NFL ${nfl} · ${Object.keys(INJ_LABEL).filter(g=>counts[g]).map(g=>`${INJ_LABEL[g]} ${counts[g]}`).join(" · ")}${flagged?` · <b style="color:#ff9da8">${flagged} on your loaded props</b>`:""}`:"No listings loaded yet."}<br>${esc(NEWS.status)}</p>
+ <p class="muted">Every ESPN injury listing for both leagues, grouped by team, worst status first. <b style="color:#ff9da8">Out / IR</b> = do not use as a leg. <b style="color:#ffb37a">Doubtful</b> = unlikely to play. <b style="color:#f0d47a">Questionable / Day-To-Day</b> = uncertain — minutes and lines can vanish. Players on your ESPN lines are flagged ⚠.</p>
+ <p class="muted">${NEWS.injuries.length?`<b>${NEWS.injuries.length} listings</b> · NBA ${nba} · NFL ${nfl} · ${Object.keys(INJ_LABEL).filter(g=>counts[g]).map(g=>`${INJ_LABEL[g]} ${counts[g]}`).join(" · ")}${flagged?` · <b style="color:#ff9da8">${flagged} on your ESPN lines</b>`:""}`:"No listings loaded yet."}<br>${esc(NEWS.status)}</p>
  <div class="grid"><select onchange="INJ.league=this.value;injRefreshList()" style="padding:12px" aria-label="League">
   ${sel("all",INJ.league,"NBA + NFL")}${sel("nba",INJ.league,"NBA only")}${sel("nfl",INJ.league,"NFL only")}</select>
  <select onchange="INJ.status=this.value;injRefreshList()" style="padding:12px" aria-label="Status">
   ${sel("all",INJ.status,"All statuses")}${Object.entries(INJ_LABEL).map(([v,l])=>sel(v,INJ.status,l)).join("")}</select></div>
  <p><input placeholder="Search player / team / injury" value="${esc(INJ.query)}" oninput="INJ.query=this.value;injRefreshList()" style="width:100%;padding:12px;border-radius:4px" aria-label="Search injuries"></p>
- <label class="muted" style="display:block;padding:6px 0"><input type="checkbox"${INJ.onlyProps?" checked":""} onchange="INJ.onlyProps=this.checked;injRefreshList()"> Only players on my loaded Real Props</label>
+ <label class="muted" style="display:block;padding:6px 0"><input type="checkbox"${INJ.onlyProps?" checked":""} onchange="INJ.onlyProps=this.checked;injRefreshList()"> Only players on my ESPN lines</label>
  <p><button class="act" onclick="loadNews()">${NEWS.loading?"Loading…":"Refresh injury report"}</button></p>
  <p class="muted">Source: ESPN public injury feed (unofficial, no key). Statuses can change after fetch — auto-refreshes every 5 min while this tab is open. Reference only, not a prediction.</p></section>
  <div id="injList">${injuryListHtml()}</div>`;
@@ -1009,21 +778,17 @@ function pickTiming(commence){
 function pickMaxOdds(p){return toOdds(Math.min(.98,Math.max(.02,p-.015)))} // 1.5-pt safety under fair
 function pickDecimal(price){return price>0?1+price/100:1+100/Math.abs(price)}
 function pickLeague(l){return (L10_LEAGUE[l.sport]?.label||"")+" · "+(l.kind||(String(l.base||"").startsWith("player_")?"Player":"Team"))}
-function pickOffersHtml(l){
- const offers=(l.offers&&l.offers.length?l.offers:[{book:l.book,price:l.price}]).slice(0,4);
- return `<div class="pricechips">${offers.map((o,i)=>`<div class="pricechip${i===0?" best":""}"><b>${fmt(o.price)}</b><span>${i===0?"Best · ":""}${esc(o.book)}</span></div>`).join("")}</div>`;
-}
 function pickFlagsHtml(l){
  return l.flags&&l.flags.length?`<div>${l.flags.map(f=>`<span class="badge ${f.level==="ok"?"ok":f.level==="out"||f.level==="doubtful"?"out":"warn"}">${esc(f.label)}</span>`).join(" ")}</div>`:"";
 }
 function pickLegLineHtml(l,our){
- return `<div class="leg"><div class="row"><b>${esc(l10LineLabel(l))}</b><span>${our?'<span class="badge ok">OUR LINE</span>':fmt(l.price)}</span></div>
- <div class="muted">${l.hits}/${l.n} last ${l.n} · adjusted ${pct(l.adj)}${!our&&l.noVig!=null?` · juice-stripped fair ${pct(l.noVig)} · nudge ${l.nudge>=0?"+":""}${(l.nudge*100).toFixed(1)} pts (capped ±3)`:!our?" · no opposite side loaded — shrunk last-10 used":""}${l.penalty?` · −${Math.round(l.penalty*100)} pts injury/news/role`:""} · ${our?"our fair "+fmt(l.fair):esc(l.book)} · ${esc(l.game)}</div>
- ${pickFlagsHtml(l)}${ctxHtml(l)}${our?"":mvLegHtml(l)}</div>`;
+ return `<div class="leg"><div class="row"><b>${esc(l10LineLabel(l))}</b><span><span class="badge ok">ESPN LINE</span></span></div>
+ <div class="muted">${l.hits}/${l.n} last ${l.n} · adjusted ${pct(l.adj)}${l.penalty?` · −${Math.round(l.penalty*100)} pts injury/news/role`:""} · fair ${fmt(l.fair)} · ${esc(l.game)}</div>
+ ${pickFlagsHtml(l)}${ctxHtml(l)}</div>`;
 }
 // Paper ledger: cards are saved on this device the first time they are shown
 // before tip/kickoff (first-seen price kept, never backfilled), then graded
-// HIT/MISS/PUSH from ESPN results. Book and Our-Lines records stay separate.
+// HIT/MISS/PUSH from ESPN results.
 let PICK_GRADE_STATUS="",PICK_GRADING=false;
 function pickLedger(){try{return JSON.parse(localStorage.getItem("oraclePickLedger")||"[]")}catch(e){return[]}}
 function pickSig(source,legs){return source+"|"+legs.map(l=>[l.game,l.base,l.name,l.side,l.point].join("|")).join("||")}
@@ -1035,7 +800,6 @@ function pickSave(cards){
   led.unshift({...c,createdAt:Date.now(),status:"pending",detail:""});changed=true;
  }
  if(changed){try{localStorage.setItem("oraclePickLedger",JSON.stringify(led.slice(0,200)))}catch(e){}}
- mvUpdateClv();
 }
 function pickStampHtml(sig){
  const c=pickLedger().find(x=>x.sig===sig);
@@ -1095,161 +859,44 @@ async function gradePickCards(){
  render();
 }
 function pickRecordHtml(){
- mvUpdateClv();
  const led=pickLedger();
  const rec=src=>{const g=led.filter(c=>c.source===src&&c.status!=="pending");
-  return{w:g.filter(c=>c.status==="hit").length,l:g.filter(c=>c.status==="miss").length,p:g.filter(c=>c.status==="push").length}};
- const b=rec("book"),o=rec("our");
- const clvCards=led.filter(c=>c.source==="book"&&c.clv!=null);
- const avgClv=clvCards.length?clvCards.reduce((a,c)=>a+c.clv,0)/clvCards.length:null;
- const row=c=>`<div class="leg"><div class="row"><b>${esc(c.title)}</b><span>${(c.tags||[]).map(t=>`<span class="picktag ${t==="VALUE"?"value":t==="LONG SHOT"?"long":t==="OUR LINE"?"our":""}">${t}</span>`).join(" ")} <span class="badge ${c.source==="our"?"ok":""}">${c.source==="our"?"OUR LINES":"BOOK"}</span></span></div>
+  return{w:g.filter(c=>c.status==="hit").length,l:g.filter(c=>c.status==="miss").length,p:g.filter(c=>c.status==="push").length,pend:led.filter(c=>c.source===src&&c.status==="pending").length}};
+ const o=rec("our"),b=rec("book");
+ const row=c=>`<div class="leg"><div class="row"><b>${esc(c.title)}</b><span>${(c.tags||[]).map(t=>`<span class="picktag ${t==="VALUE"?"value":t==="LONG SHOT"?"long":t==="OUR LINE"?"our":""}">${t}</span>`).join(" ")} <span class="badge ${c.source==="our"?"ok":""}">${c.source==="our"?"ESPN LINES":"LEGACY BOOK"}</span></span></div>
  ${pickStampHtml(c.sig)}
- <div class="muted">Called ${new Date(c.createdAt).toLocaleString()} · chance ${pct(c.chance)} · price ${fmt(c.price)} · ${esc(pickTiming(c.commence))}${c.detail?" · legs: "+esc(c.detail):""}<br>${c.legs.map(l=>esc(l10LineLabel(l))).join(" + ")}</div>
- ${c.source==="book"?pickClvHtml(c.sig):""}</div>`;
+ <div class="muted">Called ${new Date(c.createdAt).toLocaleString()} · chance ${pct(c.chance)} · fair ${fmt(c.price)} · ${esc(pickTiming(c.commence))}${c.detail?" · legs: "+esc(c.detail):""}<br>${c.legs.map(l=>esc(l10LineLabel(l))).join(" + ")}</div></div>`;
  return `${alertSettingsHtml()}
- <section class="card"><h2>Public record — paper Eye Picks</h2>
- <div class="grid"><div><div class="big">${b.w}–${b.l}${b.p?"–"+b.p:""}</div><p class="muted">Book-price cards (HIT–MISS${b.p?"–PUSH":""})</p></div>
- <div><div class="big">${o.w}–${o.l}${o.p?"–"+o.p:""}</div><p class="muted">Our-Lines cards, kept separate</p></div></div>
- <p class="muted"><b>Closing-line value (CLV):</b> ${avgClv==null?"no book card has a closing price yet — CLV appears once a tracked line moves or locks at tip/kickoff.":`average <b class="${avgClv>=0?"pos":"neg"}">${avgClv>=0?"+":""}${avgClv.toFixed(1)} pts</b> across ${clvCards.length} book card(s) with a closing price. Positive = your first-seen price beat the close; negative = the market moved against the card. Beating the close over many cards is the honest skill signal — one card proves nothing.`}</p>
- <p class="muted">Cards save on this device the first time they are shown before the game starts (first-seen price kept). Nothing is backfilled. After games finish, grading reads ESPN results and stamps HIT! / MISS / PUSH. A card whose result cannot be found stays pending — never guessed.</p>
+ <section class="card"><h2>Record — paper Eye Picks</h2>
+ <div class="big">${o.w}–${o.l}${o.p?"–"+o.p:""}</div>
+ <p class="muted">ESPN-lines cards HIT–MISS${o.p?"–PUSH":""} · ${o.pend} pending${(b.w+b.l+b.p+b.pend)?` · legacy book-price cards kept separate: ${b.w}–${b.l}${b.p?"–"+b.p:""} (${b.pend} pending)`:""}</p>
+ <p class="muted">Cards save on this device the first time they are shown before the game starts. Nothing is backfilled. After games finish, grading reads ESPN results and stamps HIT! / MISS / PUSH. A card whose result cannot be found stays pending — never guessed.</p>
  <p><button class="act" onclick="gradePickCards()">${PICK_GRADING?"Grading…":"Grade finished cards (ESPN)"}</button></p>
  <p class="muted">${esc(PICK_GRADE_STATUS)}</p></section>
  ${pickTagRecordHtml(led)}
  ${pickSmartRecordHtml(led)}
  ${led.length?`<section class="card"><h3>Saved paper cards (${Math.min(led.length,30)} of ${led.length}, newest first)</h3>${led.slice(0,30).map(row).join("")}</section>`
- :`<section class="card"><p class="muted">No paper cards saved yet — open Parlays before a game and the Eye Picks shown there start the record.</p></section>`}`;
+ :`<section class="card"><p class="muted">No paper cards saved yet — open Picks before a game and the Eye Picks shown there start the record.</p></section>`}`;
 }
-// ---- Upgrades: line movement, CLV, record-by-tag, pre-tip alerts ----
-// Line movement: every props load snapshots the best price for each exact
-// line (same player/team, side and point) on this device. First seen is the
-// open; nothing is backfilled, so movement only exists from when tracking
-// started. CLV compares a saved card's first-seen price with the last price
-// seen before tip/kickoff (the close): positive pts = beat the close.
-const MV_KEY="oracleLineHistory";
-function mvLoad(){try{return JSON.parse(localStorage.getItem(MV_KEY)||"{}")}catch(e){return{}}}
-function mvSave(h){try{localStorage.setItem(MV_KEY,JSON.stringify(h))}catch(e){}}
-function mvLegKey(l){return [l.sport,l.game,String(l.base||l.market||"").replace(/_alternate$/,""),l.name,l.side,l.point].join("|")}
-function mvRecordSnapshot(){
- if(!realState.rows.length)return;
- const now=Date.now(),h=mvLoad();let changed=false;
- const best=new Map();
- for(const r of realState.rows)for(const o of r.outcomes){
-  if(o.price==null)continue;
-  const base=r.market.replace(/_alternate$/,""),isPlayer=base.startsWith("player_");
-  const name=isPlayer?(o.description||""):base==="team_totals"?(o.description||""):base==="totals"?"Game total":o.name;
-  const side=/^(over|under|yes|no)$/i.test(o.name||"")?o.name:(isPlayer?null:"team");
-  if(!name)continue;
-  const leg={sport:r.sport,game:r.game,base,name,side,point:o.point??null,
-   statLabel:(L10_STATS[base]||{}).label||(base==="totals"?"total points":base==="team_totals"?"team points":"")};
-  const k=mvLegKey(leg),prev=best.get(k);
-  if(!prev||o.price>prev.price)best.set(k,{...leg,price:o.price,book:r.book,commence:r.commence});
- }
- for(const [k,v] of best){
-  const e=h[k]||(h[k]={sport:v.sport,game:v.game,base:v.base,name:v.name,side:v.side,point:v.point,statLabel:v.statLabel,snaps:[]});
-  e.commence=v.commence;e.book=v.book;
-  const last=e.snaps[e.snaps.length-1];
-  if(!last||last.price!==v.price){e.snaps.push({t:now,price:v.price});changed=true}
-  if(e.snaps.length>16)e.snaps=e.snaps.slice(-16);
- }
- for(const k of Object.keys(h)){
-  const c=h[k].commence?new Date(h[k].commence).getTime():0;
-  if(c&&now-c>2*24*3600*1000){delete h[k];changed=true}
- }
- const keys=Object.keys(h);
- if(keys.length>500){
-  keys.sort((a,b)=>((h[b].snaps[h[b].snaps.length-1]||{}).t||0)-((h[a].snaps[h[a].snaps.length-1]||{}).t||0));
-  for(const k of keys.slice(500))delete h[k];
-  changed=true;
- }
- if(changed)mvSave(h);
- mvUpdateClv(h);
-}
-function mvMove(l,h){
- h=h||mvLoad();const e=h[mvLegKey(l)];
- if(!e||!e.snaps.length)return null;
- const from=e.snaps[0],to=e.snaps[e.snaps.length-1];
- return{entry:e,from,to,pts:(implied(to.price)-implied(from.price))*100,snaps:e.snaps.length};
-}
-function mvLegHtml(l){
- const m=mvMove(l);if(!m)return"";
- const t=new Date(m.from.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
- if(m.snaps<2||Math.abs(m.pts)<0.05)
-  return `<div class="mv flat">📈 Line tracked since ${t} at ${fmt(m.from.price)} — movement shows after a refresh changes it.</div>`;
- const toward=m.pts>0;
- return `<div class="mv ${toward?"toward":"away"}">${toward?"▲":"▼"} Line moved ${fmt(m.from.price)} → ${fmt(m.to.price)} since ${t} (${m.pts>=0?"+":""}${m.pts.toFixed(1)} pts ${toward?"toward":"away from"} this side${Math.abs(m.pts)>=4?" · STEAM":""})</div>`;
-}
-function mvMoversHtml(){
- const h=mvLoad();
- const rows=Object.values(h)
-  .filter(e=>e.snaps.length>=2&&(!e.commence||new Date(e.commence)>new Date()))
-  .map(e=>{const from=e.snaps[0],to=e.snaps[e.snaps.length-1];
-   return{e,from,to,pts:(implied(to.price)-implied(from.price))*100}})
-  .filter(r=>Math.abs(r.pts)>=0.5)
-  .sort((a,b)=>Math.abs(b.pts)-Math.abs(a.pts)).slice(0,5);
- if(!rows.length)return `<section class="card"><h3>📈 Line movement</h3><p class="muted">Tracking every loaded line from first seen on this device. Biggest movers appear here after a props refresh changes prices — movement is never backfilled or guessed.</p></section>`;
- return `<section class="card"><h3>📈 Biggest line movers (since first seen)</h3>
- ${rows.map(r=>`<div class="leg"><div class="row"><b>${esc(l10LineLabel(r.e))}</b><span class="${r.pts>0?"pos":"neg"}">${r.pts>0?"▲":"▼"} ${fmt(r.from.price)} → ${fmt(r.to.price)} (${r.pts>=0?"+":""}${r.pts.toFixed(1)} pts)</span></div>
- <div class="muted">${esc(r.e.game)} · best price now at ${esc(r.e.book||"")} · first seen ${new Date(r.from.t).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}${Math.abs(r.pts)>=4?" · STEAM move":""}</div></div>`).join("")}
- <p class="muted">Movement is best-price across loaded books for the exact line, tracked only while this device loads props. A move toward a leg means the market agrees more than it did; it is not proof the leg hits.</p></section>`;
-}
-// CLV: last price seen before start = close. Updates stop at tip/kickoff,
-// so a card checked after the game keeps its true pre-game close (or the
-// last price this device saw before start, if the app was closed).
-function mvUpdateClv(h){
- h=h||mvLoad();const led=pickLedger();let changed=false;const now=Date.now();
- for(const c of led){
-  if(c.source!=="book")continue;
-  let all=true;const closes=[];
-  for(const l of c.legs){
-   const e=h[mvLegKey(l)],last=e&&e.snaps[e.snaps.length-1];
-   const started=l.commence&&now>=new Date(l.commence).getTime();
-   if(last&&!started&&(l.closePrice!==last.price||l.closeAt!==last.t)){
-    l.closePrice=last.price;l.closeAt=last.t;changed=true;
-   }
-   if(l.closePrice!=null)closes.push(l.closePrice);else all=false;
-  }
-  if(all&&closes.length&&closes.length===c.legs.length){
-   const closeP=closes.reduce((a,p)=>a*implied(p),1);
-   const closePrice=toOdds(Math.min(.99,Math.max(.01,closeP)));
-   const clv=(closeP-implied(c.price))*100;
-   if(c.closePrice!==closePrice||c.clv==null||Math.abs(c.clv-clv)>0.001){
-    c.closePrice=closePrice;c.clv=clv;
-    c.closeAt=Math.max(...c.legs.map(l=>l.closeAt||0));changed=true;
-   }
-  }
- }
- if(changed){try{localStorage.setItem("oraclePickLedger",JSON.stringify(led))}catch(e){}}
-}
-function pickClvHtml(sig){
- const c=pickLedger().find(x=>x.sig===sig);
- if(!c||c.source!=="book")return"";
- if(c.clv==null)return `<div class="clv muted">CLV: tracking — closing price locks at tip/kickoff.</div>`;
- const started=c.commence&&Date.now()>=new Date(c.commence).getTime();
- const beat=c.clv>=0;
- return `<div class="clv">CLV${started?"":" so far"}: <b class="${beat?"pos":"neg"}">${beat?"+":""}${c.clv.toFixed(1)} pts</b> · entry ${fmt(c.price)} → ${started?"close":"now"} ${fmt(c.closePrice)} · ${beat?"beat the close":"worse than the close"}</div>`;
-}
-// Record by tag (+ leg count): tags save with each new card; older cards
-// saved before tags existed are counted honestly as untagged.
+// ---- Record by tag + pre-tip alerts ----
+function mvMove(){return null} // no book feed anymore: movement is honestly unavailable
 function pickTagRecordHtml(led){
  const tags=["SAFEST","VALUE","LONG SHOT","OUR LINE"];
- const stat=cards=>{
-  const g=cards.filter(c=>c.status!=="pending"),cl=cards.filter(c=>c.source==="book"&&c.clv!=null);
+ const stat=cards=>{const g=cards.filter(c=>c.status!=="pending");
   return{w:g.filter(c=>c.status==="hit").length,l:g.filter(c=>c.status==="miss").length,
-   p:g.filter(c=>c.status==="push").length,pend:cards.length-g.length,
-   clv:cl.length?cl.reduce((a,c)=>a+c.clv,0)/cl.length:null};
- };
+   p:g.filter(c=>c.status==="push").length,pend:cards.length-g.length}};
  const row=(label,cards)=>{const s=stat(cards);
-  return `<tr><td><b>${label}</b></td><td>${s.w}–${s.l}${s.p?"–"+s.p:""}</td><td>${s.pend}</td><td>${s.clv==null?"—":`<span class="${s.clv>=0?"pos":"neg"}">${s.clv>=0?"+":""}${s.clv.toFixed(1)} pts</span>`}</td></tr>`};
+  return `<tr><td><b>${label}</b></td><td>${s.w}–${s.l}${s.p?"–"+s.p:""}</td><td>${s.pend}</td></tr>`};
  const untagged=led.filter(c=>!(c.tags||[]).length);
  const sizes=[1,2,3,4,5].map(n=>[n,led.filter(c=>c.legs.length===n)]).filter(x=>x[1].length);
  return `<section class="card"><h3>Record by tag</h3>
- <table><tr><th>Tag</th><th>HIT–MISS</th><th>Pending</th><th>Avg CLV</th></tr>
+ <table><tr><th>Tag</th><th>HIT–MISS</th><th>Pending</th></tr>
  ${tags.map(t=>row(t,led.filter(c=>(c.tags||[]).includes(t)))).join("")}
  ${untagged.length?row("Untagged (saved before tags)",untagged):""}</table>
  ${sizes.length?`<p class="muted">By size: ${sizes.map(([n,cards])=>{const s=stat(cards);return `${n}-leg ${s.w}–${s.l}${s.p?"–"+s.p:""} (${s.pend} pending)`}).join(" · ")}</p>`:""}
  <p class="muted">A card can carry two tags (e.g. SAFEST + VALUE), so tag rows can overlap. Small samples prove nothing — this is the honest scoreboard, not a promise.</p></section>`;
 }
-// Pre-tip + steam alerts: opt-in, on-device only. Fires while the app is
+// Pre-tip alerts: opt-in, on-device only. Fires while the app is
 // open (in-app banner + browser notification if permission granted).
 // No push server exists, so a fully closed app cannot alert — said plainly.
 const ALERT={banner:[]};
@@ -1275,7 +922,7 @@ function alertSettingsHtml(){
   :Notification.permission==="denied"?"browser notifications blocked in settings — in-app banner only"
   :"browser notification permission not asked yet";
  return `<section class="card"><h3>🔔 Pre-tip alerts</h3>
- <p class="muted">Alert me <b>${s.lead} min</b> before a saved paper card starts, and on steam moves (4+ pts) on saved legs — so injuries and price can be rechecked before tip/kickoff. ${esc(perm)}. Alerts fire while the app is open (keep it open or installed to Home Screen); there is no push server, so a fully closed app cannot alert.</p>
+ <p class="muted">Alert me <b>${s.lead} min</b> before a saved paper card starts — so injuries can be rechecked before tip/kickoff. ${esc(perm)}. Alerts fire while the app is open (keep it open or installed to Home Screen); there is no push server, so a fully closed app cannot alert.</p>
  <div class="grid"><button class="act" onclick="toggleAlerts()">${s.on?"Alerts ON — tap to turn off":"Turn alerts on"}</button>
  <select onchange="setAlertLead(this.value)" aria-label="Alert lead time">
  ${[20,60,150].map(m=>`<option value="${m}"${s.lead===m?" selected":""}>${m} min before</option>`).join("")}
@@ -1303,16 +950,7 @@ function alertTick(){
   if(mins>0&&mins<=s.lead){
    alertFire("tip|"+c.sig+"|"+s.lead,
     `👁️ Oracle: ${c.title} starts in ${Math.max(1,Math.round(mins))}m`,
-    `${c.legs.map(l=>l10LineLabel(l)).join(" + ")} · entry ${fmt(c.price)}${c.clv!=null?` · CLV so far ${c.clv>=0?"+":""}${c.clv.toFixed(1)} pts`:""} · recheck injuries. Paper only.`);
-  }
-  if(c.source==="book")for(const l of c.legs){
-   if(!l.commence||now>=new Date(l.commence).getTime())continue;
-   const m=mvMove(l);
-   if(m&&Math.abs(m.pts)>=4){
-    alertFire("steam|"+mvLegKey(l)+"|"+(m.pts>0?"toward":"away"),
-     `👁️ Oracle steam move: ${l10LineLabel(l)}`,
-     `${fmt(m.from.price)} → ${fmt(m.to.price)} (${m.pts>=0?"+":""}${m.pts.toFixed(1)} pts ${m.pts>0?"toward":"away from"} this side). Paper only.`);
-   }
+    `${c.legs.map(l=>l10LineLabel(l)).join(" + ")} · fair ${fmt(c.price)} · recheck injuries. Paper only.`);
   }
  }
 }
@@ -1324,40 +962,28 @@ function alertBannerHtml(){
 }
 
 function pickSingleHtml(l,tags,source){
- const our=source==="our";
- const edge=our?null:(l.adj-implied(l.price))*100;
- const leagueFailed=!our&&(NEWS.failed||[]).some(f=>f.startsWith(L10_LEAGUE[l.sport]?.label||"§"));
- const pass=!our&&injChecked()&&!leagueFailed&&edge>=1.5;
- const save=pickCardSaveObj(source,l10LineLabel(l),[l],l.adj,our?l.fair:l.price,tags);
+ const save=pickCardSaveObj("our",l10LineLabel(l),[l],l.adj,l.fair,tags);
  pickSave([save]);
  return `<article class="pickcard"><div class="picktop"><span class="pickkind">👁️ Eye Pick · ${esc(pickLeague(l))}</span>
- <span>${tags.map(t=>`<span class="picktag ${t==="VALUE"?"value":t==="LONG SHOT"?"long":t==="OUR LINE"?"our":""}">${t}</span>`).join(" ")}</span></div>
+ <span>${tags.map(t=>`<span class="picktag ${t==="VALUE"?"value":t==="LONG SHOT"?"long":""}">${t}</span>`).join(" ")}</span></div>
  <div class="picktitle">${esc(l10LineLabel(l))}</div>
  <div class="muted">${esc(l.game)} · ${esc(pickTiming(l.commence))}</div>
  ${pickStampHtml(save.sig)}
  <div class="pickchance"><span class="num">${Math.round(l.adj*100)}%</span><span class="lbl">adjusted chance it hits<br>loses ~${((1-l.adj)*10).toFixed(1)} of 10 · ${l.hits}/${l.n} last ${l.n}${l.penalty?` · incl. −${Math.round(l.penalty*100)} pts injury/news`:""}</span></div>
  ${pickRiskHtml(l.adj)}
- ${our?`<div class="pricechips"><div class="pricechip best"><b>${fmt(l.fair)}</b><span>Our fair · OUR LINE</span></div></div>`
-      :pickOffersHtml(l)}
+ <div class="pricechips"><div class="pricechip best"><b>${fmt(l.fair)}</b><span>Fair odds · ESPN line</span></div><div class="pricechip"><b>${pickDecimal(l.fair).toFixed(2)}x</b><span>Paper payout at fair</span></div></div>
  <div class="pickmeta">
-  <div><b>${fmt(toOdds(l.adj))}</b><span>Fair price</span></div>
+  <div><b>${fmt(toOdds(l.adj))}</b><span>Adjusted fair</span></div>
   <div><b>${fmt(pickMaxOdds(l.adj))}</b><span>Most worth paying</span></div>
-  ${our?`<div><b>NO BET</b><span>No book price</span></div>`
-       :`<div><b class="${edge>=0?"pos":"neg"}">${edge>=0?"+":""}${edge.toFixed(1)} pts</b><span>Edge vs best price</span></div>
-         <div><b>${pass?"PAPER ONLY":"NO BET"}</b><span>${pass?"Passes gates":"Fails a gate"}</span></div>`}
+  <div><b>PAPER ONLY</b><span>No book price</span></div>
  </div>
  ${pickFlagsHtml(l)}${ctxHtml(l)}
- ${our?"":mvLegHtml(l)+pickClvHtml(save.sig)}
- <p class="muted">${our?"OUR LINE from ESPN last-10 stats — compare with book prices in Real Props; no edge is claimed without a book price."
-  :pass?"Best price beats fair by enough with injuries checked. Paper/reference only — not a wager."
-  :!injChecked()?"NO BET — injury check has not completed; availability is not guessed."
-  :leagueFailed?"NO BET — ESPN injury feed failed for this league; recheck in News."
-  :"NO BET — best price does not beat fair by 1.5+ pts after injury downgrades. Right leg, wrong price."}</p></article>`;
+ <p class="muted">ESPN line from last-10 stats, injury/context-adjusted. Paper only — not a wager, never guaranteed.</p></article>`;
 }
 
 
 // ---- Context engine: matchup / pace / rest / home / movement / form ----
-// Smarter, but honest about double-counting: the book price already bakes in
+// Smarter, but honest about double-counting: history already bakes in some of
 // home court, rest and pace, so context adjusts the HISTORY component (does
 // last-10 over/understate tonight?) and is hard-capped at ±4 pts per leg,
 // with nudge+context capped at ±5 pts from juice-stripped fair. Every factor
@@ -1376,18 +1002,10 @@ function ctxTeamOf(l){
 }
 function ctxGameTotals(){
  const byGame={};
- for(const r of realState.rows)if(r.market.replace(/_alternate$/,"")==="totals")
-  for(const o of r.outcomes)if(o.point!=null)(byGame[r.sport+"|"+r.game]=byGame[r.sport+"|"+r.game]||[]).push(o.point);
- for(const r of OUR.results||[])if(r.base==="totals"&&!(r.sport+"|"+r.game in byGame))
-  byGame[r.sport+"|"+r.game]=[r.point];
+ for(const r of OUR.results||[])if(r.base==="totals")byGame[r.sport+"|"+r.game]=[r.point];
  const out={};for(const k in byGame)out[k]=ctxMedian(byGame[k]);return out;
 }
-function ctxSpreadFor(l,team){
- const pts=[];
- for(const r of realState.rows)if(r.game===l.game&&r.market.replace(/_alternate$/,"")==="spreads")
-  for(const o of r.outcomes)if(o.name===team&&o.point!=null)pts.push(o.point);
- return ctxMedian(pts);
-}
+function ctxSpreadFor(){return null} // no book spreads in ESPN-only mode
 function ctxAssess(l,our){
  const items=[],sign=ctxSign(l),nba=String(l.sport||"").includes("nba");
  const add=(label,pts)=>{if(isFinite(pts)&&Math.abs(pts)>=0.002)items.push({label,pts})};
@@ -1512,141 +1130,28 @@ function pickSmartRecordHtml(led){
  <p class="muted">Calibration is the honesty test: 60% cards should hit about 6 of 10 over a real sample. A handful of cards proves nothing either way.</p></section>`;
 }
 
-// ---- Real parlays: Grok-style best cards, paper only ----
-// Fair chance starts juice-stripped: both sides of the same book/market with
-// the vig removed (median across loaded books). Then ONE capped nudge
-// (±3 pts max) from last-10 history vs that fair — nudges are capped and
-// are not a trained prediction. Injury/news/role downgrades subtract after.
-// No opposite side loaded = fall back to shrunk last-10, labeled as such.
-function grokNoVig(l){
- const vals=(l.pairOffers||[]).map(pr=>{const a=implied(pr.price),b=implied(pr.oppPrice);return a/(a+b)})
-  .filter(v=>isFinite(v)&&v>0&&v<1).sort((a,b)=>a-b);
- if(!vals.length)return null;
- return vals.length%2?vals[(vals.length-1)/2]:(vals[vals.length/2-1]+vals[vals.length/2])/2;
-}
-function realPool(){
- const legs=L10.results.map(r=>{
-  const a=injLegAssessment(r);
-  const shrunk=(r.hits+1.5)/(r.n+3);
-  const noVig=grokNoVig(r);
-  const nudge=noVig==null?0:Math.max(-.03,Math.min(.03,(shrunk-noVig)*.5));
-  const ctx=ctxAssess(r,false);
-  // Nudge + context together capped ±5 pts from fair: no double-counting home/rest/pace.
-  const dev=Math.max(-.05,Math.min(.05,nudge+ctx.pts));
-  const base=noVig==null?shrunk+ctx.pts:noVig+dev;
-  const adj=Math.min(.97,Math.max(.03,.5+(base-.5)*ctx.vol-a.penalty));
-  return{...r,adj,shrunk,noVig,nudge,ctx,penalty:a.penalty,excluded:a.excluded,flags:a.flags,
-   kind:r.base.startsWith("player_")?"Player":"Team",edgeLeg:adj-implied(r.price)};
- }).filter(l=>l.price>=-180&&l.price<=180);
- const excluded=legs.filter(l=>l.excluded);
- const live=legs.filter(l=>!l.excluded).sort((a,b)=>b.edgeLeg-a.edgeLeg);
- const pool=[...new Map([...live.filter(l=>l.kind==="Player").slice(0,18),
-   ...live.filter(l=>l.kind==="Team").slice(0,6)]
-  .map(l=>[l.game+"|"+l.market+"|"+l.name+"|"+l.side+"|"+l.point,l])).values()];
- return{pool,excluded};
-}
-function realGrade(legs){
- const modelP=legs.reduce((a,l)=>a*l.adj,1);
- const bookP=legs.reduce((a,l)=>a*implied(l.price),1);
- const edge=(modelP-bookP)*100;
- const leagueFailed=legs.some(l=>(NEWS.failed||[]).some(f=>f.startsWith(L10_LEAGUE[l.sport]?.label||"§")));
- const pass=injChecked()&&!leagueFailed&&edge>=1.5;
- return{legs,modelP,bookP,fair:toOdds(modelP),book:toOdds(bookP),edge,pass,leagueFailed,
-  players:legs.filter(l=>l.kind==="Player").length,teams:legs.filter(l=>l.kind==="Team").length};
-}
-function realBest(n,pool){
- const all=combos(pool,n).map(realGrade);
- const mixed=all.filter(c=>c.players>=1&&c.teams>=1);
- return (mixed.length?mixed:all).sort((a,b)=>b.edge-a.edge)[0]||null;
-}
-function realCardHtml(c,n,tags){
- if(!c)return `<section class="card"><h3>Best ${n}-leg on this board</h3><p class="muted">Not enough eligible legs (need ${n} different games after injury exclusions).</p></section>`;
-  const save=pickCardSaveObj("book",`Best ${n}-leg`,c.legs,c.modelP,c.book,tags);pickSave([save]);
- return `<article class="pickcard"><div class="picktop"><span class="pickkind">👁️ Eye Pick · ${n}-leg parlay · book prices</span>
- <span>${tags.map(t=>`<span class="picktag ${t==="VALUE"?"value":t==="LONG SHOT"?"long":""}">${t}</span>`).join(" ")}</span></div>
- <div class="picktitle">Best ${n}-leg on this board</div>
- <div class="muted">${c.players} player · ${c.teams} team · one leg per game · prices −180 to +180 · ${esc(pickTiming(save.commence))}</div>
- ${pickStampHtml(save.sig)}
- <div class="pickchance"><span class="num">${Math.round(c.modelP*100)}%</span><span class="lbl">combined adjusted chance it hits<br>loses ~${((1-c.modelP)*10).toFixed(1)} of 10</span></div>
- ${pickRiskHtml(c.modelP)}
- <div class="pricechips"><div class="pricechip best"><b>${fmt(c.book)}</b><span>Combined best-leg price</span></div>
- <div class="pricechip"><b>${fmt(c.fair)}</b><span>Fair price</span></div>
- <div class="pricechip"><b>${fmt(pickMaxOdds(c.modelP))}</b><span>Most worth paying</span></div></div>
- <div class="pickmeta">
-  <div><b class="${c.edge>=0?"pos":"neg"}">${c.edge>=0?"+":""}${c.edge.toFixed(1)} pts</b><span>Edge vs book</span></div>
-  <div><b>${pickDecimal(c.book).toFixed(2)}x</b><span>Paper payout</span></div>
-  <div><b>${c.pass?"PAPER ONLY":"NO BET"}</b><span>${c.pass?"Passes gates":"Fails a gate"}</span></div>
- </div>
- ${c.legs.map(l=>pickLegLineHtml(l,false)).join("")}
- ${pickClvHtml(save.sig)}
- <p class="muted">Each leg uses its best price across loaded books (books may differ per leg). ${c.pass?"Passes the edge gate with injuries checked. Paper/reference only — not a wager.":!injChecked()?"NO BET — injury check has not completed, availability is not guessed.":c.leagueFailed?"NO BET — ESPN injury feed failed for a leg's league; recheck in News.":"NO BET — fails the 1.5-pt edge gate after injury downgrades. Right legs, wrong price."}</p></article>`;
-}
-let parlayCache={key:"",html:""};
-function parlayButtons(){return `<p><button class="act" onclick="loadReal()">${realState.loading?"Loading props…":"Load / refresh real props (NBA + NFL)"}</button></p>
- <p><button class="act" onclick="checkLast10()">${L10.running?"Checking last 10…":"Check last 10 (ESPN)"}</button></p>
- <p><button class="act" onclick="ensureInjuries(true)">Recheck injuries + news (ESPN)</button></p>`}
-function realParlaysHtml(){
- const hasKey=!!localStorage.getItem("oracleOddsKey");
- if(!realState.rows.length){
-  if(hasKey&&!realState.loading&&!realState.parlayAutoTried){realState.parlayAutoTried=true;setTimeout(()=>loadReal(true),50)}
-  return `<section class="card"><h2>👁️ Picks — Best on this board</h2><div class="boardstrip"><span>Best 3</span><span>Best 4</span><span>Best 5</span><span>Best 2</span></div>
-  <p class="muted">${hasKey?(realState.loading?"Loading real NBA + NFL props automatically…":"Real props auto-load on open. Tap below if they have not appeared."):"Save your free Odds API key in the Board tab once — then props, Last 10, injuries and parlays all auto-load."}</p>
-  <p class="muted">${esc(realState.status)} ${esc(realState.quota)}</p>${parlayButtons()}
-  <p class="muted">${esc(injStatusText())}</p></section>`+ourParlaysHtml()}
- if(!L10.results.length){
-  if(!L10.running&&!L10.loadedAt)setTimeout(()=>checkLast10(),50);
-  return `<section class="card"><h2>👁️ Picks — Best on this board</h2><div class="boardstrip"><span>Best 3</span><span>Best 4</span><span>Best 5</span><span>Best 2</span></div>
-  <p class="muted">${realState.rows.length} real market boards loaded (${new Set(realState.rows.map(r=>r.game)).size} games). ${L10.running?"Grading every line against the last 10 games on ESPN — cards build automatically when it finishes.":L10.loadedAt?"Last-10 check finished with no graded lines — see reasons in the Last 10 tab, then retry.":"Starting Last-10 grading automatically — parlays are built from graded lines only, never from price alone."}</p>
-  <p class="muted">${esc(L10.status)}</p>${parlayButtons()}
-  <p class="muted">${esc(injStatusText())}</p></section>`+ourParlaysHtml()}
- const cacheKey=[realState.loadedAt,L10.loadedAt,NEWS.loadedAt,L10.results.length,NEWS.injuries.length,OUR.loadedAt,OUR.results.length,Object.keys(mvLoad()).length,pickLedger().map(c=>c.sig+c.status+(c.closePrice||"")).join(",")].join("|");
- if(parlayCache.key===cacheKey)return parlayCache.html;
- const {pool,excluded}=realPool();
- const seen=new Set();const exUniq=excluded.filter(l=>{const k=injNorm(l.name);if(seen.has(k))return false;seen.add(k);return true});
- const cards=[3,4,5,2].map(n=>({n,c:realBest(n,pool)})); // Best 3/4/5 first, like a board
- const liveCards=cards.filter(x=>x.c);
- const safestCard=[...liveCards].sort((a,b)=>b.c.modelP-a.c.modelP)[0];
- const valueCard=[...liveCards].sort((a,b)=>(b.c.pass-a.c.pass)||(b.c.edge-a.c.edge))[0];
- const safestLeg=[...pool].sort((a,b)=>b.adj-a.adj)[0];
- const valueLeg=[...pool].sort((a,b)=>b.edgeLeg-a.edgeLeg)[0];
- const singles=safestLeg&&valueLeg&&pickSig("book",[safestLeg])===pickSig("book",[valueLeg])
-  ?pickSingleHtml(safestLeg,["SAFEST","VALUE"],"book")
-  :(safestLeg?pickSingleHtml(safestLeg,["SAFEST"],"book"):"")+(valueLeg?pickSingleHtml(valueLeg,["VALUE"],"book"):"");
- const html=`<section class="card"><h2>👁️ Picks — Best on this board</h2><div class="boardstrip"><span>Best 3</span><span>Best 4</span><span>Best 5</span><span>Best 2</span></div>
- <p class="muted">${esc(injStatusText())}</p>${parlayButtons()}
- <p class="muted">🔔 Pre-tip alerts ${alertSettings().on?"ON — "+alertSettings().lead+" min before saved cards start, plus steam moves":"off"} · manage in the Record tab.</p>
- <p class="muted"><b>Best 3, Best 4 and Best 5 on this board</b> — player + team legs mixed when available, one leg per game, prices −180 to +180, fair furthest from the book price wins. Fair chance is juice-stripped from both sides of the same book, then one capped ±3-pt nudge from last-10 history (not a trained prediction); a star who has slid down the depth chart counts as a reserve (−2). 🧠 Context (matchup, pace proxy, rest, home/away, movement, form, volatility) adjusts each leg up to ±4 pts, capped with the nudge at ±5 from fair so home/rest/pace are not double-counted — every factor is labeled on the leg. Pool: ${pool.length} eligible legs from ${L10.results.length} graded lines across ${new Set(pool.map(l=>l.game)).size} games. Lines move — the number at a real book is the one that counts. Paper only, not a wager.</p></section>
- ${mvMoversHtml()}
- ${cards.map(({n,c})=>realCardHtml(c,n,[...(safestCard&&n===safestCard.n?["SAFEST"]:[]),...(valueCard&&n===valueCard.n?["VALUE"]:[]),...(n===5?["LONG SHOT"]:[])])) .join("")}
- ${singles}
- ${exUniq.length?`<section class="card"><h3>Excluded by injuries/news (${exUniq.length})</h3>
- ${exUniq.slice(0,20).map(l=>`<div class="leg"><b>${esc(l.name)}</b> <span class="muted">${esc(l.game)}</span><div>${l.flags.map(f=>`<span class="badge out">${esc(f.label)}</span>`).join(" ")}</div></div>`).join("")}</section>`:""}`;
- const full=html+ourParlaysHtml();parlayCache={key:cacheKey,html:full};return full;
-}
-
+// ---- Picks: Best 3/4/5/2 from ESPN lines, paper only ----
+function picksHtml(){return ourParlaysHtml()}
 
 function render(){
  LIVE.lastRender=Date.now();updateLiveBar();
  document.getElementById("tabs").innerHTML=TABS.map(t=>`<button class="${t===tab?"on":""}" aria-pressed="${t===tab}" onclick="openTab('${t}')">${TAB_LABEL[t]||t}</button>`).join("");
  const el=document.getElementById("app");
- if(tab==="Real Props")el.innerHTML=realHtml();
- else if(tab==="Last 10")el.innerHTML=last10Html();
+ if(tab==="Real Props")el.innerHTML=boardHtml();
  else if(tab==="News")el.innerHTML=newsHtml();
  else if(tab==="Injury Report")el.innerHTML=injuryHtml();
- else if(tab==="Parlays")el.innerHTML=realParlaysHtml();
+ else if(tab==="Parlays")el.innerHTML=picksHtml();
  else if(tab==="Record")el.innerHTML=pickRecordHtml();
  else el.innerHTML=`<section class="card"><h2>Learn</h2>
- <p><b>Fair price</b> turns a model chance into odds. <b>Edge</b> is model chance minus book-implied chance. <b>NO BET</b> is a result, not a failure.</p>
- <p><b>Our Lines vs book lines:</b> Our Lines are generated free from ESPN last-10 stats (median line, our fair odds) and labeled OUR LINE. Real Props are actual book prices from The Odds API. Only book prices can have edge; our-lines cards are always NO BET.</p>
- <p><b>Eye Picks:</b> every card shows adjusted chance, how often it loses out of 10, a risk meter, the best price across loaded books, fair price, and the most worth paying (fair minus a 1.5-pt safety). SAFEST = highest chance, VALUE = best edge, LONG SHOT = 5-leg. Cards shown before a game save to the Record tab and get a HIT! / MISS stamp from ESPN results — nothing backfilled.</p>
- <p><b>Line movement + CLV:</b> every props load snapshots the best price for each exact line on this device, so cards show ▲/▼ movement since first seen and Parlays lists the biggest movers (steam = 4+ pts). <b>Closing-line value</b> compares a saved card's first-seen price with the last price before tip/kickoff: positive pts means the card beat the close. Record breaks results down by SAFEST / VALUE / LONG SHOT / OUR LINE tag with average CLV. <b>Pre-tip alerts</b> (Record tab, opt-in) warn before a saved card starts and on steam moves while the app is open — no push server, so a closed app cannot alert.</p>
- <p><b>Best cards:</b> Best 3/4/5 on this board mix player + team legs, one per game, prices −180 to +180. Fair chance starts juice-stripped (both sides, vig removed, median across books), then one capped ±3-pt nudge from last-10 history — nudges are capped and are not a trained prediction. Depth-chart/reserve news counts a star as a reserve (−2 pts). No opposite side loaded means shrunk last-10 is used and labeled.</p>
- <p><b>🧠 Context engine:</b> each leg is checked for matchup (opponent points allowed, head-to-head, margin form), pace (game total vs today's board median — a labeled proxy, possessions are not in the free feed), rest (back-to-back, short week, bye, rest edge vs opponent, games in 7 days), home/away plus the player's own home/away split, blowout/minutes risk, line movement since first seen, last-3 form, and volatility (wild logs pull the chance toward 50%). Because the book price already bakes in home/rest/pace, context adjusts the history component only: ±4 pts max per leg, nudge+context ±5 max from juice-stripped fair. Factors not loaded show as unavailable — never guessed. The Record tab checks whether context actually helps and whether stated chances calibrate.</p>
- <p><b>Injuries + news:</b> real cards exclude out/doubtful players, downgrade questionable/day-to-day/probable and news-risk legs, and downgrade team legs by team injury load. No injury check = NO BET.</p>
- <p class="muted">Lines move in real markets, and the number at a real book is the one that counts. This lab shows real players, real teams, and real book prices, plus clearly labeled Our Lines generated from ESPN stats.</p></section>`;
+ <p><b>ESPN lines only.</b> No API key, no book feed. Upcoming NBA/NFL games → rosters → each player/team's last 10 ESPN games. The line sits at the last-10 median (rounded to .5); fair odds come from the shrunk hit rate. These are <b>our generated lines, not FanDuel/DraftKings prices</b> — compare elsewhere if you want a book number; the number at a real book is the one that counts there.</p>
+ <p><b>Best cards:</b> Picks builds Best 3/4/5/2 parlays (player + team mixed, one leg per game) ranked by combined adjusted chance, plus SAFEST (highest chance) and VALUE (biggest context/injury-adjusted lift) singles. Every card shows chance, loses-out-of-10, risk meter, fair odds, paper payout at fair, and most worth paying (fair minus a 1.5-pt safety). Best odds on this board — never guaranteed money.</p>
+ <p><b>Injuries + news:</b> Out/Doubtful players are excluded; Questionable/Day-To-Day/Probable and news-risk legs are downgraded; team legs are downgraded by team injury load. A depth-chart/reserve star counts as a reserve (−2 pts).</p>
+ <p><b>🧠 Context:</b> matchup, pace proxy (game total vs board median), rest, home/away, form, blowout risk and volatility adjust each leg up to ±4 pts, every factor labeled. Anything not loaded shows unavailable — never guessed. Record checks whether context helps and whether chances calibrate.</p>
+ <p><b>Record + alerts:</b> cards shown before a game save on this device and get HIT! / MISS stamps from ESPN results — nothing backfilled. Pre-tip alerts (Record, opt-in) fire while the app is open; no push server, so a closed app cannot alert.</p>
+ <p class="muted">Paper-only reference. History is not a prediction: a 10/10 last-10 can still miss tonight.</p></section>`;
  if(ALERT.banner.length)el.innerHTML=alertBannerHtml()+el.innerHTML;
 }
 render();
-liveTick(true); // auto-load props (if key saved) + news/injuries on open, every tab
+liveTick(true); // auto-load ESPN lines + news/injuries on open, every tab
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{});
 </script></body></html>
