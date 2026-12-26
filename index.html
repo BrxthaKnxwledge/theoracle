@@ -344,7 +344,7 @@ function uiRecordSparkHtml(){
  const graded=pickLedger().filter(c=>c.status!=="pending").slice().reverse();
  if(graded.length<2)return"";
  let net=0;const vals=graded.map(c=>net+=(c.status==="hit"?1:c.status==="miss"?-1:0));
- return `<p class="muted">Record trend (net HIT−MISS, oldest → newest): ${uiSpark(vals,"Record trend")} <b>${net>=0?"+":""}${net}</b></p>`;
+ return `<p class="muted">Device-local record trend (net HIT−MISS, oldest → newest): ${uiSpark(vals,"Record trend")} <b>${net>=0?"+":""}${net}</b></p>`;
 }
 function uiDownload(name,text,type){
  const a=document.createElement("a");
@@ -364,7 +364,7 @@ function uiExport(kind){
 }
 async function uiCopyRecord(){
  const led=pickLedger(),g=led.filter(c=>c.status!=="pending");
- const text=`👁️ The Oracle paper record: ${g.filter(c=>c.status==="hit").length}–${g.filter(c=>c.status==="miss").length} (${led.length-g.length} pending). It sees the price before the game speaks.`;
+ const text=`👁️ The Oracle device-local paper record (secondary, not the server settlement record): ${g.filter(c=>c.status==="hit").length}–${g.filter(c=>c.status==="miss").length} (${led.length-g.length} pending). It sees the price before the game speaks.`;
  try{await navigator.clipboard.writeText(text);alert("Record copied.");}
  catch(e){prompt("Copy your record:",text)}
 }
@@ -387,7 +387,7 @@ function uiSettingsHtml(){
  </div></section>`;
 }
 function uiRecordHtml(){
- return `<section class="card"><h3>⬇ Export &amp; share</h3>${uiRecordSparkHtml()}
+ return `<section class="card"><h3>⬇ Export &amp; share (device-local, secondary)</h3>${uiRecordSparkHtml()}
  <div class="chiprow"><button class="chipbtn" onclick="uiExport('json')">Record JSON</button>
  <button class="chipbtn" onclick="uiExport('csv')">Record CSV</button>
  <button class="chipbtn" onclick="uiCopyRecord()">Copy record</button></div></section>
@@ -402,7 +402,7 @@ function uiOverlay(){
   <h2>👁️ Welcome to The Oracle</h2>
   <p><b>1. Picks first.</b> Best 3/4/5/2 parlays from ESPN lines, SAFEST and VALUE tagged.</p>
   <p><b>2. Board is the evidence.</b> Search, filter, ★ favorite players, ⚖ compare up to 3 lines, sparklines show the last-10 trend.</p>
-  <p><b>3. Paper only.</b> Cards save on this device before games and get HIT! / MISS stamps from ESPN results. Nothing is guaranteed money.</p>
+  <p><b>3. Paper only.</b> The server settlement record in the Oracle Space is canonical; cards here save on this device (secondary) and get HIT! / MISS stamps from ESPN results. Nothing is guaranteed money.</p>
   <p class="muted">Swipe between tabs, pull down to refresh. Themes, text size, contrast and motion live under ⚙️.</p>
   <button class="act" onclick="UI.onboarded=true;uiSave();uiBuzz(18);uiOverlay()">Got it — open the eye</button>
   </div></div>`;return;
@@ -1256,6 +1256,75 @@ async function gradePickCards(){
  PICK_GRADE_STATUS=`Graded ${graded} card(s) from ESPN results · ${waiting} still pending/unavailable (never guessed).`;
  render();
 }
+// ---- Server settlement record (canonical) ----
+// Owner direction 2026-12-25: the Oracle Space server paper cards are the
+// settlement/canonical record. This static GitHub Pages app cannot read
+// them today: Space actions are in-app only and no Oracle record feed /
+// worker is published (the Prophet record worker is Prophet-schema and
+// secret-gated — not widened for Oracle). So the headline below shows
+// UNAVAILABLE with the blocker and NO server numbers, rather than copying
+// or merging this device's cards into a fake canonical record.
+// To enable: publish a dedicated oracle-record summary JSON feed and set
+// ORACLE_SERVER_RECORD_URL to it. Expected schema (validated strictly):
+// {schema:1, source:"the-oracle-space", canonical:true, paper_only:true,
+//  hits, misses, pushes, pending, paper_pl (number|null),
+//  pending_reasons:[{label,count}] or [string], updated_at: ISO string}
+const ORACLE_SERVER_RECORD_URL=""; // dedicated Oracle feed only — never a proxy widening
+let SERVER_RECORD={state:ORACLE_SERVER_RECORD_URL?"idle":"unavailable",data:null,error:"",fetchedAt:0};
+function validateServerRecord(d){
+ if(!d||typeof d!=="object")return null;
+ if(d.schema!==1||d.source!=="the-oracle-space"||d.canonical!==true||d.paper_only!==true)return null;
+ const ints=["hits","misses","pushes","pending"];
+ for(const k of ints)if(!Number.isInteger(d[k])||d[k]<0)return null;
+ if(!(d.paper_pl===null||(typeof d.paper_pl==="number"&&isFinite(d.paper_pl))))return null;
+ const t=new Date(d.updated_at);if(!d.updated_at||isNaN(t))return null;
+ const reasons=Array.isArray(d.pending_reasons)?d.pending_reasons.slice(0,8).map(r=>
+  typeof r==="string"?r.slice(0,160)
+  :(r&&typeof r.label==="string"&&Number.isInteger(r.count)&&r.count>=0)?`${r.count} ${r.label.slice(0,140)}`:null
+ ).filter(Boolean):[];
+ return{hits:d.hits,misses:d.misses,pushes:d.pushes,pending:d.pending,
+  paperPl:d.paper_pl,pendingReasons:reasons,updatedAt:t};
+}
+async function loadServerRecord(){
+ if(!ORACLE_SERVER_RECORD_URL||SERVER_RECORD.state==="loading")return;
+ if(SERVER_RECORD.fetchedAt&&Date.now()-SERVER_RECORD.fetchedAt<60000)return;
+ SERVER_RECORD={...SERVER_RECORD,state:"loading"};
+ try{
+  const r=await fetch(ORACLE_SERVER_RECORD_URL,{cache:"no-store"});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const v=validateServerRecord(await r.json());
+  if(!v)throw new Error("feed failed schema validation");
+  SERVER_RECORD={state:"ok",data:v,error:"",fetchedAt:Date.now()};
+ }catch(e){
+  SERVER_RECORD={state:"error",data:null,error:String(e&&e.message||e),fetchedAt:Date.now()};
+ }
+ if(tab==="Record")render();
+}
+function serverRecordHtml(){
+ const head=`<section class="card" aria-label="Server settlement record">
+ <p class="kicker" style="text-align:left">👁 Server settlement record · canonical · paper-only</p>`;
+ if(SERVER_RECORD.state==="ok"&&SERVER_RECORD.data){
+  const d=SERVER_RECORD.data,graded=d.hits+d.misses;
+  const hitPct=graded?((d.hits/graded)*100).toFixed(1)+"% hit":"— hit % (no graded cards yet)";
+  const pl=d.paperPl===null||!graded?"— no graded cards yet"
+   :(d.paperPl>=0?"+":"−")+"$"+Math.abs(d.paperPl).toFixed(2)+" paper";
+  return `${head}<h2>Server settlement record</h2>
+  <div class="big">${d.hits} HIT – ${d.misses} MISS${d.pushes?" – "+d.pushes+" PUSH":""}</div>
+  <p><b>${hitPct}</b> · ${d.pending} pending${d.pendingReasons.length?" · "+d.pendingReasons.map(esc).join(" · "):""}</p>
+  <p class="muted">Paper P/L ($1 cards): <b>${pl}</b> · Updated ${esc(d.updatedAt.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}))} · graded against ESPN finals, losses included, nothing backfilled. Device-local cards below are secondary and never merged into this record.</p></section>`;
+ }
+ if(SERVER_RECORD.state==="loading"||SERVER_RECORD.state==="idle"){
+  loadServerRecord();
+  return `${head}<h2>Server settlement record</h2><p class="muted">Loading the canonical server record…</p></section>`;
+ }
+ const why=SERVER_RECORD.state==="error"
+  ?`The configured Oracle server-record feed could not be read (${esc(SERVER_RECORD.error)}), so no server numbers are shown rather than guessed.`
+  :`Unavailable in this GitHub app. The canonical record lives in the Oracle Space server paper cards, graded against ESPN finals — but this static page has no public or authenticated feed to it: Space actions run in-app only, and no dedicated Oracle record feed/worker is published yet. No server numbers are shown here rather than copying or merging this device's cards into a fake canonical record.`;
+ return `${head}<h2>Server settlement record — unavailable here</h2>
+ <div class="big">— HIT – — MISS</div>
+ <p class="muted">${why}</p>
+ <p class="muted">Blocker / fix: publish a dedicated <b>oracle-record</b> summary JSON feed from the Space server record (separate from the Prophet record worker — not widened), then set <b>ORACLE_SERVER_RECORD_URL</b> in this app. Until then, check the Oracle Space for the settlement record; the device-local record below is secondary only.</p></section>`;
+}
 function pickRecordHtml(){
  const led=pickLedger();
  const rec=src=>{const g=led.filter(c=>c.source===src&&c.status!=="pending");
@@ -1264,17 +1333,17 @@ function pickRecordHtml(){
  const row=c=>`<div class="leg"><div class="row"><b>${esc(c.title)}</b><span>${(c.tags||[]).map(t=>`<span class="picktag ${t==="VALUE"?"value":t==="LONG SHOT"?"long":t==="OUR LINE"?"our":""}">${t}</span>`).join(" ")} <span class="badge ${c.source==="our"?"ok":""}">${c.source==="our"?"ESPN LINES":"LEGACY BOOK"}</span></span></div>
  ${pickStampHtml(c.sig)}
  <div class="muted">Called ${new Date(c.createdAt).toLocaleString([],{hour12:true})} · chance ${pct(c.chance)} · fair ${fmt(c.price)} · ${esc(pickTiming(c.commence))}${c.detail?" · legs: "+esc(c.detail):""}<br>${c.legs.map(l=>esc(l10LineLabel(l))).join(" + ")}</div></div>`;
- return `${alertSettingsHtml()}${uiRecordHtml()}${syncHtml()}${OUR.results.length?widgetHtml():""}
- <section class="card"><h2>Record — paper Eye Picks</h2>
+ return `${serverRecordHtml()}${alertSettingsHtml()}${uiRecordHtml()}${syncHtml()}${OUR.results.length?widgetHtml():""}
+ <section class="card"><h2>Device-local record (secondary — not canonical)</h2>
  <div class="big">${o.w}–${o.l}${o.p?"–"+o.p:""}</div>
- <p class="muted">ESPN-lines cards HIT–MISS${o.p?"–PUSH":""} · ${o.pend} pending${(b.w+b.l+b.p+b.pend)?` · legacy book-price cards kept separate: ${b.w}–${b.l}${b.p?"–"+b.p:""} (${b.pend} pending)`:""}</p>
- <p class="muted">Cards save on this device the first time they are shown before the game starts. Nothing is backfilled. After games finish, grading reads ESPN results and stamps HIT! / MISS / PUSH. A card whose result cannot be found stays pending — never guessed.</p>
+ <p class="muted">This device only — ESPN-lines cards HIT–MISS${o.p?"–PUSH":""} · ${o.pend} pending${(b.w+b.l+b.p+b.pend)?` · legacy book-price cards kept separate: ${b.w}–${b.l}${b.p?"–"+b.p:""} (${b.pend} pending)`:""}</p>
+ <p class="muted">Secondary copy: cards save on this device the first time they are shown before the game starts. Nothing is backfilled, and these cards are never merged into the server settlement record above. After games finish, grading reads ESPN results and stamps HIT! / MISS / PUSH. A card whose result cannot be found stays pending — never guessed.</p>
  <p><button class="act" onclick="gradePickCards()">${PICK_GRADING?"Grading…":"Grade finished cards (ESPN)"}</button></p>
  <p class="muted">${esc(PICK_GRADE_STATUS)}</p></section>
  ${pickTagRecordHtml(led)}
  ${pickSmartRecordHtml(led)}
- ${led.length?`<section class="card"><h3>Saved paper cards (${Math.min(led.length,30)} of ${led.length}, newest first)</h3>${led.slice(0,30).map(row).join("")}</section>`
- :`<section class="card"><p class="muted">No paper cards saved yet — open Picks before a game and the Eye Picks shown there start the record.</p></section>`}`;
+ ${led.length?`<section class="card"><h3>Saved device-local paper cards (${Math.min(led.length,30)} of ${led.length}, newest first)</h3>${led.slice(0,30).map(row).join("")}</section>`
+ :`<section class="card"><p class="muted">No device-local paper cards saved yet — open Picks before a game and the Eye Picks shown there start this device's secondary record. The canonical server settlement record is in the Oracle Space.</p></section>`}`;
 }
 // ---- Record by tag + pre-tip alerts ----
 function mvMove(){return null} // no book feed anymore: movement is honestly unavailable
@@ -1287,7 +1356,7 @@ function pickTagRecordHtml(led){
   return `<tr><td><b>${label}</b></td><td>${s.w}–${s.l}${s.p?"–"+s.p:""}</td><td>${s.pend}</td></tr>`};
  const untagged=led.filter(c=>!(c.tags||[]).length);
  const sizes=[1,2,3,4,5].map(n=>[n,led.filter(c=>c.legs.length===n)]).filter(x=>x[1].length);
- return `<section class="card"><h3>Record by tag</h3>
+ return `<section class="card"><h3>Device-local record by tag (secondary)</h3>
  <table><tr><th>Tag</th><th>HIT–MISS</th><th>Pending</th></tr>
  ${tags.map(t=>row(t,led.filter(c=>(c.tags||[]).includes(t)))).join("")}
  ${untagged.length?row("Untagged (saved before tags)",untagged):""}</table>
@@ -1501,8 +1570,8 @@ async function syncImport(input){
  render();
 }
 function syncHtml(){
- return `<section class="card"><h3>🔄 Record sync</h3>
- <p class="muted">No account/server: export your paper record as a file, import it on another device. Merging is by card signature; a graded HIT/MISS is never overwritten by a pending copy.</p>
+ return `<section class="card"><h3>🔄 Device-local record sync (secondary)</h3>
+ <p class="muted">No account/server in this GitHub app: export this device's paper record as a file, import it on another device. Merging is by card signature; a graded HIT/MISS is never overwritten by a pending copy. This never changes or merges into the canonical server settlement record in the Oracle Space.</p>
  <div class="grid"><button class="act" onclick="syncExport()">Export record</button>
  <label class="act" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Import record<input type="file" accept="application/json" style="display:none" onchange="syncImport(this)"></label></div>
  <p class="muted">${esc(SYNC_STATUS)}</p></section>`;
@@ -1713,7 +1782,7 @@ function render(){
  <p><b>Weather / travel / referee:</b> outdoor NFL games get Open-Meteo forecast (wind/precip/cold downgrade passing, kicking and Overs); indoor games are labeled neutral. Away teams crossing 2+ time zones on short rest are downgraded. The referee is named from ESPN summary — tendencies are unavailable (no historical officiating feed) and never guessed, so they move nothing.</p>
  <p><b>Usage, defense, streaks, splits:</b> minutes (NBA) or targets+touches (NFL) last-3 vs last-10, opponent points-allowed defense, current hit/miss streaks, last-5 vs prior-5 and home/away splits all feed the capped context. <b>Correlation:</b> one leg per game, and cards stacked with Overs/one league get their combined chance shrunk and labeled.</p>
  <p><b>Share / widget / sync:</b> every card has a Share button. Record has a widget preview (real Home Screen widget needs the App Store app; ?widget=1 is a compact view) and export/import record sync between devices.</p>
- <p><b>Record + alerts:</b> cards shown before a game save on this device and get HIT! / MISS stamps from ESPN results — nothing backfilled. Pre-tip alerts (Record, opt-in) fire while the app is open; no push server, so a closed app cannot alert.</p>
+ <p><b>Record + alerts:</b> the <b>server settlement record</b> (Oracle Space server paper cards, graded vs ESPN finals) is canonical — Record shows it as the headline, currently unavailable in this GitHub app because no Oracle record feed is published yet, with the blocker stated and no invented numbers. Cards shown before a game also save on this device as a secondary copy and get HIT! / MISS stamps from ESPN results — nothing backfilled, never merged into the server record. Pre-tip alerts (Record, opt-in) fire while the app is open; no push server, so a closed app cannot alert.</p>
  <p class="muted">Paper-only reference. History is not a prediction: a 10/10 last-10 can still miss tonight.</p></section>${uiSettingsHtml()}`;
  if(ALERT.banner.length)el.innerHTML=alertBannerHtml()+el.innerHTML;
  uiAfterRender();
